@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                     alarmStore = alarmStore,
                     onToggleAlarm = { alarmId, enabled -> onToggleAlarm(alarmId, enabled) },
                     onDeleteAlarm = { alarmId -> onDeleteAlarm(alarmId) },
-                    onSaveAlarm = { alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes -> onSaveAlarm(alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes) },
+                    onSaveAlarm = { alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays -> onSaveAlarm(alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays) },
                     isPermissionFlowRunning = isPermissionFlowRunning
                 )
             }
@@ -227,7 +227,7 @@ class MainActivity : ComponentActivity() {
         AlarmScheduler(this).schedule(alarm)
 
     /**
-     * Unified method to update alarm state (enabled, hour, minute, snooze) by ID.
+     * Unified method to update alarm state (enabled, hour, minute, snooze, repeatDays) by ID.
      * Handles permission flow when enabling, cancels when disabling.
      */
     private fun onAlarmUpdate(
@@ -236,7 +236,8 @@ class MainActivity : ComponentActivity() {
         newHour: Int? = null,
         newMinute: Int? = null,
         newSnoozeEnabled: Boolean? = null,
-        newSnoozeDurationMinutes: Int? = null
+        newSnoozeDurationMinutes: Int? = null,
+        newRepeatDays: Set<Int>? = null
     ) {
         if (isPermissionFlowRunning.value) { return }
 
@@ -248,7 +249,8 @@ class MainActivity : ComponentActivity() {
             hour = if (newHour != null) Hour.require(newHour) else existingAlarm.hour,
             minute = if (newMinute != null) Minute.require(newMinute) else existingAlarm.minute,
             snoozeEnabled = if (newSnoozeEnabled != null) newSnoozeEnabled else existingAlarm.snoozeEnabled,
-            snoozeDurationMinutes = if (newSnoozeDurationMinutes != null) newSnoozeDurationMinutes else existingAlarm.snoozeDurationMinutes
+            snoozeDurationMinutes = if (newSnoozeDurationMinutes != null) newSnoozeDurationMinutes else existingAlarm.snoozeDurationMinutes,
+            repeatDays = if (newRepeatDays != null) newRepeatDays else existingAlarm.repeatDays
         )
         alarmStore.save(updatedAlarm)
 
@@ -284,7 +286,8 @@ class MainActivity : ComponentActivity() {
         hour: Int,
         minute: Int,
         snoozeEnabled: Boolean,
-        snoozeDurationMinutes: Int
+        snoozeDurationMinutes: Int,
+        repeatDays: Set<Int>
     ) {
         if (isPermissionFlowRunning.value) { return }
 
@@ -293,10 +296,12 @@ class MainActivity : ComponentActivity() {
             hour = Hour.require(hour),
             minute = Minute.require(minute),
             snoozeEnabled = snoozeEnabled,
-            snoozeDurationMinutes = snoozeDurationMinutes
+            snoozeDurationMinutes = snoozeDurationMinutes,
+            repeatDays = repeatDays
         ) ?: alarmStore.create(hour, minute).copy(
             snoozeEnabled = snoozeEnabled,
-            snoozeDurationMinutes = snoozeDurationMinutes
+            snoozeDurationMinutes = snoozeDurationMinutes,
+            repeatDays = repeatDays
         )
 
         alarmStore.save(updatedAlarm)

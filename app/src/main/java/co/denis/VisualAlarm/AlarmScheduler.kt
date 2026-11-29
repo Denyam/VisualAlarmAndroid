@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import java.util.*
 
 class AlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -19,21 +18,10 @@ class AlarmScheduler(private val context: Context) {
      * cancel must use the exact same identifier for the alarm to be cancellable.
      */
     fun schedule(alarm: StoredAlarm): Boolean {
-        val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, alarm.hour.value)
-            set(Calendar.MINUTE, alarm.minute.value)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-        // If the time is in the past, schedule for tomorrow
-        if (calendar.timeInMillis <= System.currentTimeMillis()) {
-            calendar.add(Calendar.DAY_OF_MONTH, 1)
-        }
+        val triggerTime = alarm.getNextTriggerTime()
 
         val pendingIntent = buildPendingIntent(alarm)
         val showIntent = buildShowIntent(alarm)
-        val triggerTime = calendar.timeInMillis
 
         return try {
             val alarmClockInfo = AlarmManager.AlarmClockInfo(

@@ -28,6 +28,7 @@
     <string name="add_alarm_sheet_title">Wecker hinzufügen</string>
     <string name="edit_alarm_sheet_title">Wecker bearbeiten</string>
     <string name="time_label">Zeit</string>
+    <string name="repeat_label">Wiederholen</string>
     <string name="snooze_label">Schlummern</string>
     <string name="snooze_duration_label">Schlummerdauer</string>
     <string name="snooze_duration_minutes_suffix"> Min</string>
@@ -37,6 +38,29 @@
     <string name="add_button">Hinzufügen</string>
     <string name="select_time_dialog_title">Zeit auswählen</string>
     <string name="ok_button">OK</string>
+
+    <!-- Repeat days - long abbreviations for indicator -->
+    <string name="day_mon_long">Mo</string>
+    <string name="day_tue_long">Di</string>
+    <string name="day_wed_long">Mi</string>
+    <string name="day_thu_long">Do</string>
+    <string name="day_fri_long">Fr</string>
+    <string name="day_sat_long">Sa</string>
+    <string name="day_sun_long">So</string>
+
+    <!-- Repeat days - short abbreviations for chips -->
+    <string name="day_mon_short">M</string>
+    <string name="day_tue_short">D</string>
+    <string name="day_wed_short">M</string>
+    <string name="day_thu_short">D</string>
+    <string name="day_fri_short">F</string>
+    <string name="day_sat_short">S</string>
+    <string name="day_sun_short">S</string>
+
+    <!-- Repeat indicator labels -->
+    <string name="repeat_daily">Täglich</string>
+    <string name="repeat_weekdays">Wochentags</string>
+    <string name="repeat_weekends">Wochenende</string>
 
     <!-- Alarm Item -->
     <string name="delete_alarm_content_description">Wecker löschen</string>
