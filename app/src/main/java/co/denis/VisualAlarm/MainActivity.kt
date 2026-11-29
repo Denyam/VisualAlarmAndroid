@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
+import co.denis.VisualAlarm.ui.theme.VisualAlarmTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import co.denis.VisualAlarm.ui.alarm.AlarmListScreen
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         permissions = AlarmPermissions(this)
         setContent {
-            MaterialTheme {
+            VisualAlarmTheme {
                 AlarmListScreen(
                     alarmStore = alarmStore,
                     onToggleAlarm = { alarmId, enabled -> onToggleAlarm(alarmId, enabled) },

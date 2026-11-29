@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import co.denis.VisualAlarm.ui.theme.VisualAlarmTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -148,7 +149,8 @@ fun AlarmEditSheetContent(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             ) {
                 Row(
@@ -156,10 +158,14 @@ fun AlarmEditSheetContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = stringResource(R.string.time_label), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(R.string.time_label),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                     Text(
                         text = TimeFormatUtil.formatTime(context, selectedHour, selectedMinute),
-                        style = MaterialTheme.typography.headlineMedium
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -316,27 +322,29 @@ fun AlarmEditSheetContent(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditSheetAddPreview() {
-    val sheetState = rememberModalBottomSheetState()
-    val scope = rememberCoroutineScope()
-    var isVisible by remember { mutableStateOf(true) }
+    VisualAlarmTheme {
+        val sheetState = rememberModalBottomSheetState()
+        val scope = rememberCoroutineScope()
+        var isVisible by remember { mutableStateOf(true) }
 
-    if (isVisible) {
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
-        ) {
-            AlarmEditSheetContent(
-                alarm = null,
-                onSave = { _, _, _, _ -> },
-                onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                onDelete = null
-            )
+        if (isVisible) {
+            ModalBottomSheet(
+                sheetState = sheetState,
+                onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
+            ) {
+                AlarmEditSheetContent(
+                    alarm = null,
+                    onSave = { _, _, _, _ -> },
+                    onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
+                    onDelete = null
+                )
+            }
         }
-    }
-    // Auto-show the sheet
-    DisposableEffect(Unit) {
-        scope.launch { sheetState.show() }
-        onDispose {}
+        // Auto-show the sheet
+        DisposableEffect(Unit) {
+            scope.launch { sheetState.show() }
+            onDispose {}
+        }
     }
 }
 
@@ -350,35 +358,37 @@ fun AlarmEditSheetAddPreview() {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditSheetEditPreview() {
-    val sheetState = rememberModalBottomSheetState()
-    val scope = rememberCoroutineScope()
-    var isVisible by remember { mutableStateOf(true) }
-    val mockAlarm = StoredAlarm(
-        id = "alarm-1",
-        requestCode = 123,
-        hour = Hour.require(7),
-        minute = Minute.require(30),
-        enabled = true,
-        snoozeEnabled = true,
-        snoozeDurationMinutes = 10
-    )
+    VisualAlarmTheme {
+        val sheetState = rememberModalBottomSheetState()
+        val scope = rememberCoroutineScope()
+        var isVisible by remember { mutableStateOf(true) }
+        val mockAlarm = StoredAlarm(
+            id = "alarm-1",
+            requestCode = 123,
+            hour = Hour.require(7),
+            minute = Minute.require(30),
+            enabled = true,
+            snoozeEnabled = true,
+            snoozeDurationMinutes = 10
+        )
 
-    if (isVisible) {
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
-        ) {
-            AlarmEditSheetContent(
-                alarm = mockAlarm,
-                onSave = { _, _, _, _ -> },
-                onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                onDelete = { }
-            )
+        if (isVisible) {
+            ModalBottomSheet(
+                sheetState = sheetState,
+                onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
+            ) {
+                AlarmEditSheetContent(
+                    alarm = mockAlarm,
+                    onSave = { _, _, _, _ -> },
+                    onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
+                    onDelete = { }
+                )
+            }
         }
-    }
-    DisposableEffect(Unit) {
-        scope.launch { sheetState.show() }
-        onDispose {}
+        DisposableEffect(Unit) {
+            scope.launch { sheetState.show() }
+            onDispose {}
+        }
     }
 }
 
@@ -392,35 +402,37 @@ fun AlarmEditSheetEditPreview() {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditSheetSnoozeDisabledPreview() {
-    val sheetState = rememberModalBottomSheetState()
-    val scope = rememberCoroutineScope()
-    var isVisible by remember { mutableStateOf(true) }
-    val mockAlarm = StoredAlarm(
-        id = "alarm-2",
-        requestCode = 456,
-        hour = Hour.require(22),
-        minute = Minute.require(0),
-        enabled = true,
-        snoozeEnabled = false,
-        snoozeDurationMinutes = 9
-    )
+    VisualAlarmTheme {
+        val sheetState = rememberModalBottomSheetState()
+        val scope = rememberCoroutineScope()
+        var isVisible by remember { mutableStateOf(true) }
+        val mockAlarm = StoredAlarm(
+            id = "alarm-2",
+            requestCode = 456,
+            hour = Hour.require(22),
+            minute = Minute.require(0),
+            enabled = true,
+            snoozeEnabled = false,
+            snoozeDurationMinutes = 9
+        )
 
-    if (isVisible) {
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
-        ) {
-            AlarmEditSheetContent(
-                alarm = mockAlarm,
-                onSave = { _, _, _, _ -> },
-                onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                onDelete = { }
-            )
+        if (isVisible) {
+            ModalBottomSheet(
+                sheetState = sheetState,
+                onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
+            ) {
+                AlarmEditSheetContent(
+                    alarm = mockAlarm,
+                    onSave = { _, _, _, _ -> },
+                    onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
+                    onDelete = { }
+                )
+            }
         }
-    }
-    DisposableEffect(Unit) {
-        scope.launch { sheetState.show() }
-        onDispose {}
+        DisposableEffect(Unit) {
+            scope.launch { sheetState.show() }
+            onDispose {}
+        }
     }
 }
 
@@ -435,25 +447,27 @@ fun AlarmEditSheetSnoozeDisabledPreview() {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditSheetAddDarkPreview() {
-    val sheetState = rememberModalBottomSheetState()
-    val scope = rememberCoroutineScope()
-    var isVisible by remember { mutableStateOf(true) }
+    VisualAlarmTheme {
+        val sheetState = rememberModalBottomSheetState()
+        val scope = rememberCoroutineScope()
+        var isVisible by remember { mutableStateOf(true) }
 
-    if (isVisible) {
-        ModalBottomSheet(
-            sheetState = sheetState,
-            onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
-        ) {
-            AlarmEditSheetContent(
-                alarm = null,
-                onSave = { _, _, _, _ -> },
-                onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                onDelete = null
-            )
+        if (isVisible) {
+            ModalBottomSheet(
+                sheetState = sheetState,
+                onDismissRequest = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } }
+            ) {
+                AlarmEditSheetContent(
+                    alarm = null,
+                    onSave = { _, _, _, _ -> },
+                    onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
+                    onDelete = null
+                )
+            }
         }
-    }
-    DisposableEffect(Unit) {
-        scope.launch { sheetState.show() }
-        onDispose {}
+        DisposableEffect(Unit) {
+            scope.launch { sheetState.show() }
+            onDispose {}
+        }
     }
 }

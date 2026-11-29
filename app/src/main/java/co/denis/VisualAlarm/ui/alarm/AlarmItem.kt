@@ -52,6 +52,7 @@ fun AlarmItem(
         Text(
             text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
             style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Start,
             modifier = Modifier.weight(1f)
         )

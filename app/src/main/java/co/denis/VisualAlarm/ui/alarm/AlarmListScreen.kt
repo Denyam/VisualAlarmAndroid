@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -124,7 +123,7 @@ fun AlarmListScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.8f))
+                .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f))
                 // Consume all touch input so taps can't fall through to the
                 // alarm list / buttons underneath while the flow is running.
                 .pointerInput(Unit) { detectTapGestures { } },
@@ -134,11 +133,11 @@ fun AlarmListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                CircularProgressIndicator(color = Color.White)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseOnSurface)
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     stringResource(R.string.toast_setting_up_alarm),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
