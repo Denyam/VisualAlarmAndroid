@@ -40,7 +40,7 @@ fun AlarmItem(
     enabled: Boolean = true
 ) {
     val context = LocalContext.current
-    val repeatText = getRepeatText(alarm.repeatDays)
+    val repeatText = getRepeatText(context, alarm.repeatDays)
     
     Row(
         modifier = Modifier
@@ -98,7 +98,7 @@ fun AlarmItem(
 }
 
 @Composable
-fun getRepeatText(repeatDays: Set<Int>): String {
+fun getRepeatText(context: android.content.Context, repeatDays: Set<Int>): String {
     if (repeatDays.isEmpty()) return ""
     
     val allDays = setOf(
@@ -125,8 +125,12 @@ fun getRepeatText(repeatDays: Set<Int>): String {
             Calendar.SATURDAY to R.string.day_sat_long,
             Calendar.SUNDAY to R.string.day_sun_long
         )
-        // Order by day of week (Mon=2 ... Sun=1)
-        val sortedDays = repeatDays.sortedBy { it }
+        // Order by locale's first day of week
+        val calendar = Calendar.getInstance(context.resources.configuration.locales.get(0))
+        val firstDayOfWeek = calendar.firstDayOfWeek
+        val sortedDays = repeatDays.sortedBy { day ->
+            ((day - firstDayOfWeek + 7) % 7)
+        }
         for (day in sortedDays) {
             dayMap[day]?.let { dayNames.add(stringResource(it)) }
         }
