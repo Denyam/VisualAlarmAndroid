@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">VisualAlarmAndroid</string>
+    <string name="app_name" translatable="false">Visual Alarm</string>
     <string name="action_settings">Settings</string>
 
     <!-- Alarm permission flow -->
