@@ -62,7 +62,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (alarm.repeatDays.isEmpty()) {
                     // One-time alarm: disable after firing
                     store.save(alarm.copy(enabled = false))
-                } else {
+                } else if (alarm.enabled) {
                     // Repeating alarm: schedule next occurrence
                     AlarmScheduler(context).schedule(alarm)
                 }
