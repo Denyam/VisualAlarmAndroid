@@ -49,7 +49,7 @@ fun AlarmListScreen(
     alarmStore: AlarmStore,
     onToggleAlarm: (String, Boolean) -> Unit,
     onDeleteAlarm: (String) -> Unit,
-    onSaveAlarm: (String?, Int, Int, Boolean, Int) -> Unit,
+    onSaveAlarm: (String?, Int, Int, Boolean, Int, Set<Int>) -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {
     val navController = rememberNavController()
@@ -82,8 +82,8 @@ fun AlarmListScreen(
         val alarm = editingAlarmId.value?.let { alarmStore.getAlarmById(it) }
         AlarmEditSheetContent(
             alarm = alarm,
-            onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes ->
-                onSaveAlarm(editingAlarmId.value, hour, minute, snoozeEnabled, snoozeDurationMinutes)
+            onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
+                onSaveAlarm(editingAlarmId.value, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
                 hideSheet()
             },
             onDismiss = { hideSheet() },

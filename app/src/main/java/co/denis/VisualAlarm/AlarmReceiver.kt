@@ -49,9 +49,9 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     /**
-     * The scheduled alarm has fired. Start the ring service then update the
-     * stored alarm to disabled (enabled = false) so it survives reboots but
-     * won't re-arm automatically.
+     * The scheduled alarm has fired. Start the ring service.
+     * For one-time alarms, disable them so they won't re-arm automatically.
+     * For repeating alarms, schedule the next occurrence.
      */
     private fun startAlarmServiceAndClear(context: Context, broadcastIntent: Intent) {
         val alarmId = broadcastIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_ID)
@@ -59,7 +59,13 @@ class AlarmReceiver : BroadcastReceiver() {
         if (alarmId != null) {
             val store = (context.applicationContext as AlarmApplication).alarmStore
             store.getAlarmById(alarmId)?.let { alarm ->
-                store.save(alarm.copy(enabled = false))
+                if (alarm.repeatDays.isEmpty()) {
+                    // One-time alarm: disable after firing
+                    store.save(alarm.copy(enabled = false))
+                } else {
+                    // Repeating alarm: schedule next occurrence
+                    AlarmScheduler(context).schedule(alarm)
+                }
             }
         }
     }

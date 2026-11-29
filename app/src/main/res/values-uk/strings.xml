@@ -28,6 +28,7 @@
     <string name="add_alarm_sheet_title">Додати будильник</string>
     <string name="edit_alarm_sheet_title">Редагувати будильник</string>
     <string name="time_label">Час</string>
+    <string name="repeat_label">Повторювати</string>
     <string name="snooze_label">Відкласти</string>
     <string name="snooze_duration_label">Тривалість відкладання</string>
     <string name="snooze_duration_minutes_suffix"> хв</string>
@@ -37,6 +38,29 @@
     <string name="add_button">Додати</string>
     <string name="select_time_dialog_title">Вибрати час</string>
     <string name="ok_button">ОК</string>
+
+    <!-- Repeat days - long abbreviations for indicator -->
+    <string name="day_mon_long">Пн</string>
+    <string name="day_tue_long">Вт</string>
+    <string name="day_wed_long">Ср</string>
+    <string name="day_thu_long">Чт</string>
+    <string name="day_fri_long">Пт</string>
+    <string name="day_sat_long">Сб</string>
+    <string name="day_sun_long">Нд</string>
+
+    <!-- Repeat days - short abbreviations for chips -->
+    <string name="day_mon_short">П</string>
+    <string name="day_tue_short">В</string>
+    <string name="day_wed_short">С</string>
+    <string name="day_thu_short">Ч</string>
+    <string name="day_fri_short">П</string>
+    <string name="day_sat_short">С</string>
+    <string name="day_sun_short">Н</string>
+
+    <!-- Repeat indicator labels -->
+    <string name="repeat_daily">Щодня</string>
+    <string name="repeat_weekdays">Будні</string>
+    <string name="repeat_weekends">Вихідні</string>
 
     <!-- Alarm Item -->
     <string name="delete_alarm_content_description">Видалити будильник</string>

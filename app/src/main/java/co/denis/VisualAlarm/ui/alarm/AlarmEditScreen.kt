@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.animation.AnimatedVisibility
@@ -18,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,11 +66,27 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.tooling.preview.Preview
 import android.content.res.Configuration
 
+private data class DayItem(
+    val dayOfWeek: Int,
+    val longNameRes: Int,
+    val shortNameRes: Int
+)
+
+private val weekDays = listOf(
+    DayItem(Calendar.SUNDAY, R.string.day_sun_long, R.string.day_sun_short),
+    DayItem(Calendar.MONDAY, R.string.day_mon_long, R.string.day_mon_short),
+    DayItem(Calendar.TUESDAY, R.string.day_tue_long, R.string.day_tue_short),
+    DayItem(Calendar.WEDNESDAY, R.string.day_wed_long, R.string.day_wed_short),
+    DayItem(Calendar.THURSDAY, R.string.day_thu_long, R.string.day_thu_short),
+    DayItem(Calendar.FRIDAY, R.string.day_fri_long, R.string.day_fri_short),
+    DayItem(Calendar.SATURDAY, R.string.day_sat_long, R.string.day_sat_short)
+)
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditSheetContent(
     alarm: StoredAlarm?,
-    onSave: (Int, Int, Boolean, Int) -> Unit,
+    onSave: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
@@ -84,6 +103,7 @@ fun AlarmEditSheetContent(
         mutableStateOf(alarm?.minute?.value ?: currentTime.get(Calendar.MINUTE))
     }
 
+    var repeatDays by rememberSaveable { mutableStateOf<Set<Int>>(alarm?.repeatDays ?: emptySet()) }
     var snoozeEnabled by rememberSaveable { mutableStateOf(alarm?.snoozeEnabled ?: true) }
     var sliderPosition by remember {
         mutableStateOf(
@@ -168,6 +188,40 @@ fun AlarmEditSheetContent(
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                }
+            }
+
+            // Repeat days
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = stringResource(R.string.repeat_label), style = MaterialTheme.typography.bodyLarge)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 0.dp, end = 16.dp)
+                ) {
+                    items(weekDays) { dayItem ->
+                        val isSelected = repeatDays.contains(dayItem.dayOfWeek)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                if (isSelected) {
+                                    repeatDays = repeatDays - dayItem.dayOfWeek
+                                } else {
+                                    repeatDays = repeatDays + dayItem.dayOfWeek
+                                }
+                            },
+                            label = { Text(text = stringResource(dayItem.shortNameRes), style = MaterialTheme.typography.labelLarge) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                    }
                 }
             }
 
@@ -271,7 +325,8 @@ fun AlarmEditSheetContent(
                             selectedHour,
                             selectedMinute,
                             snoozeEnabled,
-                            snoozeDuration()
+                            snoozeDuration(),
+                            repeatDays
                         )
                         onDismiss()
                     },
@@ -352,7 +407,7 @@ fun AlarmEditSheetAddPreview() {
             ) {
                 AlarmEditSheetContent(
                     alarm = null,
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
                     onDelete = null
                 )
@@ -387,7 +442,8 @@ fun AlarmEditSheetEditPreview() {
             minute = Minute.require(30),
             enabled = true,
             snoozeEnabled = true,
-            snoozeDurationMinutes = 10
+            snoozeDurationMinutes = 10,
+            repeatDays = setOf(Calendar.MONDAY, Calendar.WEDNESDAY, Calendar.FRIDAY)
         )
 
         if (isVisible) {
@@ -397,7 +453,7 @@ fun AlarmEditSheetEditPreview() {
             ) {
                 AlarmEditSheetContent(
                     alarm = mockAlarm,
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
                     onDelete = { }
                 )
@@ -431,7 +487,8 @@ fun AlarmEditSheetSnoozeDisabledPreview() {
             minute = Minute.require(0),
             enabled = true,
             snoozeEnabled = false,
-            snoozeDurationMinutes = 9
+            snoozeDurationMinutes = 9,
+            repeatDays = emptySet()
         )
 
         if (isVisible) {
@@ -441,7 +498,7 @@ fun AlarmEditSheetSnoozeDisabledPreview() {
             ) {
                 AlarmEditSheetContent(
                     alarm = mockAlarm,
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
                     onDelete = { }
                 )
@@ -477,7 +534,7 @@ fun AlarmEditSheetAddDarkPreview() {
             ) {
                 AlarmEditSheetContent(
                     alarm = null,
-                    onSave = { _, _, _, _ -> },
+                    onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
                     onDelete = null
                 )

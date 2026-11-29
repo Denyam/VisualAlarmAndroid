@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.max
@@ -44,10 +45,54 @@ data class StoredAlarm(
     val minute: Minute,
     val enabled: Boolean = true,
     val snoozeEnabled: Boolean = true,
-    val snoozeDurationMinutes: Int = DEFAULT_SNOOZE_MINUTES
+    val snoozeDurationMinutes: Int = DEFAULT_SNOOZE_MINUTES,
+    val repeatDays: Set<Int> = emptySet()
 ) {
     companion object {
         const val DEFAULT_SNOOZE_MINUTES = 9
+    }
+
+    /**
+     * Calculates the next trigger time for this alarm based on repeat days.
+     * Returns the timestamp in milliseconds.
+     */
+    fun getNextTriggerTime(): Long {
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour.value)
+            set(Calendar.MINUTE, minute.value)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val now = System.currentTimeMillis()
+        
+        // If no repeat days, this is a one-time alarm
+        if (repeatDays.isEmpty()) {
+            if (calendar.timeInMillis <= now) {
+                calendar.add(Calendar.DAY_OF_MONTH, 1)
+            }
+            return calendar.timeInMillis
+        }
+
+        // For repeating alarms, find the next matching day
+        val currentDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
+        
+        // Check if today matches and time hasn't passed
+        if (repeatDays.contains(currentDayOfWeek) && calendar.timeInMillis > now) {
+            return calendar.timeInMillis
+        }
+
+        // Find the next matching day (1-7 days ahead)
+        for (daysAhead in 1..7) {
+            calendar.add(Calendar.DAY_OF_MONTH, 1)
+            val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
+            if (repeatDays.contains(dayOfWeek)) {
+                return calendar.timeInMillis
+            }
+        }
+
+        // Fallback (shouldn't happen if repeatDays is not empty)
+        return calendar.timeInMillis
     }
 }
 
@@ -99,6 +144,7 @@ class AlarmStore(private val context: Context) {
             minute = Minute.require(minute),
             enabled = true,
             snoozeEnabled = true,
+            repeatDays = emptySet()
         )
     )
 
@@ -179,12 +225,23 @@ class AlarmStore(private val context: Context) {
                 )
 
                 if (hour != null && minute != null) {
+                    val repeatDaysJson = obj.optJSONArray("repeatDays")
+                    val repeatDays = if (repeatDaysJson != null) {
+                        val set = mutableSetOf<Int>()
+                        for (i in 0 until repeatDaysJson.length()) {
+                            set.add(repeatDaysJson.getInt(i))
+                        }
+                        set
+                    } else {
+                        emptySet<Int>()
+                    }
+
                     if (requestCode == 0) {
                         // Migration: old alarm without requestCode, assign new one
-                        alarms.add(StoredAlarm(id, nextRequestCode, hour, minute, enabled, snoozeEnabled, snoozeDurationMinutes))
+                        alarms.add(StoredAlarm(id, nextRequestCode, hour, minute, enabled, snoozeEnabled, snoozeDurationMinutes, repeatDays))
                         nextRequestCode++
                     } else {
-                        alarms.add(StoredAlarm(id, requestCode, hour, minute, enabled, snoozeEnabled, snoozeDurationMinutes))
+                        alarms.add(StoredAlarm(id, requestCode, hour, minute, enabled, snoozeEnabled, snoozeDurationMinutes, repeatDays))
                         maxRequestCode = max(maxRequestCode, requestCode)
                     }
                 } else {
@@ -212,6 +269,7 @@ class AlarmStore(private val context: Context) {
                 put("enabled", alarm.enabled)
                 put("snoozeEnabled", alarm.snoozeEnabled)
                 put("snoozeDurationMinutes", alarm.snoozeDurationMinutes)
+                put("repeatDays", JSONArray(alarm.repeatDays.toList()))
             }
             array.put(obj)
         }

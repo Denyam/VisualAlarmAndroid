@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import co.denis.VisualAlarm.R
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.util.TimeFormatUtil
-
+import java.util.Calendar
 
 
 @Composable
@@ -40,6 +40,8 @@ fun AlarmItem(
     enabled: Boolean = true
 ) {
     val context = LocalContext.current
+    val repeatText = getRepeatText(alarm.repeatDays)
+    
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -48,14 +50,25 @@ fun AlarmItem(
             .combinedClickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Time display - takes most space
-        Text(
-            text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.weight(1f)
-        )
+        // Time display and repeat indicator - takes most space
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Start
+            )
+            if (repeatText.isNotEmpty()) {
+                Text(
+                    text = repeatText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         // Enable/Disable switch
         Switch(
@@ -81,5 +94,42 @@ fun AlarmItem(
                 contentDescription = stringResource(R.string.delete_alarm_content_description)
             )
         }
+    }
+}
+
+@Composable
+fun getRepeatText(repeatDays: Set<Int>): String {
+    if (repeatDays.isEmpty()) return ""
+    
+    val allDays = setOf(
+        Calendar.SUNDAY, Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
+        Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY
+    )
+    val weekdays = setOf(Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY)
+    val weekends = setOf(Calendar.SATURDAY, Calendar.SUNDAY)
+    
+    if (repeatDays == allDays) {
+        return stringResource(R.string.repeat_daily)
+    } else if (repeatDays == weekdays) {
+        return stringResource(R.string.repeat_weekdays)
+    } else if (repeatDays == weekends) {
+        return stringResource(R.string.repeat_weekends)
+    } else {
+        val dayNames = mutableListOf<String>()
+        val dayMap = mapOf(
+            Calendar.MONDAY to R.string.day_mon_long,
+            Calendar.TUESDAY to R.string.day_tue_long,
+            Calendar.WEDNESDAY to R.string.day_wed_long,
+            Calendar.THURSDAY to R.string.day_thu_long,
+            Calendar.FRIDAY to R.string.day_fri_long,
+            Calendar.SATURDAY to R.string.day_sat_long,
+            Calendar.SUNDAY to R.string.day_sun_long
+        )
+        // Order by day of week (Mon=2 ... Sun=1)
+        val sortedDays = repeatDays.sortedBy { it }
+        for (day in sortedDays) {
+            dayMap[day]?.let { dayNames.add(stringResource(it)) }
+        }
+        return dayNames.joinToString(", ")
     }
 }
