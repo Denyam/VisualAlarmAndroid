@@ -59,28 +59,41 @@ import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.Hour
 import co.denis.VisualAlarm.Minute
 import co.denis.VisualAlarm.util.TimeFormatUtil
+import java.text.DateFormatSymbols
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import androidx.compose.ui.tooling.preview.Preview
 import android.content.res.Configuration
 
-private data class DayItem(
+internal data class DayItem(
     val dayOfWeek: Int,
     val longNameRes: Int,
     val shortNameRes: Int
 )
 
-private val weekDays = listOf(
-    DayItem(Calendar.SUNDAY, R.string.day_sun_long, R.string.day_sun_short),
-    DayItem(Calendar.MONDAY, R.string.day_mon_long, R.string.day_mon_short),
-    DayItem(Calendar.TUESDAY, R.string.day_tue_long, R.string.day_tue_short),
-    DayItem(Calendar.WEDNESDAY, R.string.day_wed_long, R.string.day_wed_short),
-    DayItem(Calendar.THURSDAY, R.string.day_thu_long, R.string.day_thu_short),
-    DayItem(Calendar.FRIDAY, R.string.day_fri_long, R.string.day_fri_short),
-    DayItem(Calendar.SATURDAY, R.string.day_sat_long, R.string.day_sat_short)
+private val dayMap = mapOf(
+    Calendar.SUNDAY to DayItem(Calendar.SUNDAY, R.string.day_sun_long, R.string.day_sun_short),
+    Calendar.MONDAY to DayItem(Calendar.MONDAY, R.string.day_mon_long, R.string.day_mon_short),
+    Calendar.TUESDAY to DayItem(Calendar.TUESDAY, R.string.day_tue_long, R.string.day_tue_short),
+    Calendar.WEDNESDAY to DayItem(Calendar.WEDNESDAY, R.string.day_wed_long, R.string.day_wed_short),
+    Calendar.THURSDAY to DayItem(Calendar.THURSDAY, R.string.day_thu_long, R.string.day_thu_short),
+    Calendar.FRIDAY to DayItem(Calendar.FRIDAY, R.string.day_fri_long, R.string.day_fri_short),
+    Calendar.SATURDAY to DayItem(Calendar.SATURDAY, R.string.day_sat_long, R.string.day_sat_short)
 )
+
+internal fun getOrderedWeekDays(context: android.content.Context): List<DayItem> {
+    val calendar = Calendar.getInstance(context.resources.configuration.locales.get(0))
+    val firstDayOfWeek = calendar.firstDayOfWeek
+    val days = mutableListOf<DayItem>()
+    for (offset in 0..6) {
+        val dayOfWeek = ((firstDayOfWeek - 1 + offset) % 7) + 1
+        dayMap[dayOfWeek]?.let { days.add(it) }
+    }
+    return days
+}
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -204,7 +217,7 @@ fun AlarmEditSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 0.dp, end = 16.dp)
                 ) {
-                    items(weekDays) { dayItem ->
+                    items(getOrderedWeekDays(context)) { dayItem ->
                         val isSelected = repeatDays.contains(dayItem.dayOfWeek)
                         FilterChip(
                             selected = isSelected,
