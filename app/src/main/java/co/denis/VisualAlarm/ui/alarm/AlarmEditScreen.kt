@@ -17,6 +17,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -284,31 +285,48 @@ fun AlarmEditSheetContent(
 
     // Time Picker Dialog
     if (showTimePickerDialog) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showTimePickerDialog = false },
-            title = { Text(stringResource(R.string.select_time_dialog_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(24.dp)) },
-            text = {
-                TimePicker(
-                    state = timePickerState,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    selectedHour = timePickerState.hour
-                    selectedMinute = timePickerState.minute
-                    showTimePickerDialog = false
-                }) {
-                    Text(stringResource(R.string.ok_button))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePickerDialog = false }) {
-                    Text(stringResource(R.string.cancel_button))
-                }
-            },
             properties = DialogProperties(usePlatformDefaultWidth = false)
-        )
+        ) {
+            Card(
+                modifier = Modifier.padding(24.dp),
+                shape = RoundedCornerShape(28.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.select_time_dialog_title),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    TimePicker(
+                        state = timePickerState,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { showTimePickerDialog = false }
+                        ) {
+                            Text(stringResource(R.string.cancel_button))
+                        }
+                        TextButton(
+                            onClick = {
+                                selectedHour = timePickerState.hour
+                                selectedMinute = timePickerState.minute
+                                showTimePickerDialog = false
+                            }
+                        ) {
+                            Text(stringResource(R.string.ok_button))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
