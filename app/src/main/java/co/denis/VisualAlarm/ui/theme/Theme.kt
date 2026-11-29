@@ -1,6 +1,7 @@
 package co.denis.VisualAlarm.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -23,7 +24,9 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = Color(0xFF49454F),
     inverseSurface = Color(0xFF313033),
     inverseOnSurface = Color(0xFFF4EFF4),
-    inversePrimary = Color(0xFFD0BCFF)
+    inversePrimary = Color(0xFFD0BCFF),
+    // Custom: 80% black scrim for blocking loading overlays
+    scrim = Color(0xCC000000)
 )
 
 // Dark color scheme
@@ -41,8 +44,18 @@ private val DarkColorScheme = darkColorScheme(
     onSurfaceVariant = Color(0xFFCAC4D0),
     inverseSurface = Color(0xFFE6E1E5),
     inverseOnSurface = Color(0xFF313033),
-    inversePrimary = Color(0xFF6750A4)
+    inversePrimary = Color(0xFF6750A4),
+    // Custom: 80% black scrim for blocking loading overlays
+    scrim = Color(0xCC000000)
 )
+
+/**
+ * Extension property to access the semantic "onScrim" color —
+ * a consistent light color for content on top of dark scrim overlays.
+ * Same value in both light and dark themes.
+ */
+val ColorScheme.onScrim: Color
+    get() = Color(0xFFF4EFF4)
 
 @Composable
 fun VisualAlarmTheme(

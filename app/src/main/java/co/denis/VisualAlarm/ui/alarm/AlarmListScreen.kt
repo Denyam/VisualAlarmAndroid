@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import co.denis.VisualAlarm.AlarmStore
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.R
+import co.denis.VisualAlarm.ui.theme.onScrim
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 
@@ -123,7 +124,7 @@ fun AlarmListScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f))
+                .background(MaterialTheme.colorScheme.scrim)
                 // Consume all touch input so taps can't fall through to the
                 // alarm list / buttons underneath while the flow is running.
                 .pointerInput(Unit) { detectTapGestures { } },
@@ -133,11 +134,11 @@ fun AlarmListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.inverseOnSurface)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.onScrim)
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     stringResource(R.string.toast_setting_up_alarm),
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    color = MaterialTheme.colorScheme.onScrim,
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
