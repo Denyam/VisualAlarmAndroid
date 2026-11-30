@@ -87,12 +87,6 @@ fun AlarmListScreen(
                 hideSheet()
             },
             onDismiss = { hideSheet() },
-            onDelete = editingAlarmId.value?.let { id ->
-                {
-                    onDeleteAlarm(id)
-                    hideSheet()
-                }
-            }
         )
     }
 

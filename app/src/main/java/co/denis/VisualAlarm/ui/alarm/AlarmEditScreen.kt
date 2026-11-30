@@ -101,7 +101,6 @@ fun AlarmEditSheetContent(
     alarm: StoredAlarm?,
     onSave: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
     onDismiss: () -> Unit,
-    onDelete: (() -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     var showTimePickerDialog by remember { mutableStateOf(false) }
@@ -302,23 +301,6 @@ fun AlarmEditSheetContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Delete button (only for editing existing alarm)
-                onDelete?.let { deleteAction ->
-                    Button(
-                        onClick = {
-                            deleteAction()
-                            onDismiss()
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    ) {
-                        Text(text = stringResource(R.string.delete_button), fontSize = 16.sp)
-                    }
-                }
-
                 // Cancel button
                 Button(
                     onClick = onDismiss,
@@ -422,7 +404,6 @@ fun AlarmEditSheetAddPreview() {
                     alarm = null,
                     onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                    onDelete = null
                 )
             }
         }
@@ -468,7 +449,6 @@ fun AlarmEditSheetEditPreview() {
                     alarm = mockAlarm,
                     onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                    onDelete = { }
                 )
             }
         }
@@ -513,7 +493,6 @@ fun AlarmEditSheetSnoozeDisabledPreview() {
                     alarm = mockAlarm,
                     onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                    onDelete = { }
                 )
             }
         }
@@ -549,7 +528,6 @@ fun AlarmEditSheetAddDarkPreview() {
                     alarm = null,
                     onSave = { _, _, _, _, _ -> },
                     onDismiss = { scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) isVisible = false } },
-                    onDelete = null
                 )
             }
         }
