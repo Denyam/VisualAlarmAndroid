@@ -185,73 +185,35 @@ fun AlarmListScreen(
 
     // Time Picker Dialog
     if (showTimePickerDialog) {
-        Dialog(
-            onDismissRequest = { showTimePickerDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Card(
-                modifier = Modifier.padding(24.dp),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.select_time_dialog_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    TimePicker(
-                        state = timePickerState,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(
-                            onClick = { showTimePickerDialog = false }
-                        ) {
-                            Text(stringResource(R.string.cancel_button))
-                        }
-                        TextButton(
-                            onClick = {
-                                selectedHour = timePickerState.hour
-                                selectedMinute = timePickerState.minute
-                                // Save the time for the target alarm
-                                val targetAlarmId = timePickerTargetAlarmId
-                                if (targetAlarmId != null) {
-                                    // Find the alarm in displayAlarms
-                                    val targetAlarm = displayAlarms.find { it.id == targetAlarmId }
-                                    if (targetAlarm != null) {
-                                        // Get current values for other fields
-                                        val repeatDays = targetAlarm.repeatDays
-                                        val snoozeEnabled = targetAlarm.snoozeEnabled
-                                        val snoozeDurationMinutes = targetAlarm.snoozeDurationMinutes
-                                        // Call onSaveAlarm with updated time
-                                        onSaveAlarm(
-                                            if (targetAlarmId == "__new__") null else targetAlarmId,
-                                            timePickerState.hour,
-                                            timePickerState.minute,
-                                            snoozeEnabled,
-                                            snoozeDurationMinutes,
-                                            repeatDays
-                                        )
-                                        // If it was a new alarm, collapse the inline editor
-                                        if (targetAlarmId == "__new__") {
-                                            expandedAlarmId.value = null
-                                        }
-                                    }
-                                }
-                                showTimePickerDialog = false
-                            }
-                        ) {
-                            Text(stringResource(R.string.ok_button))
+        TimePickerDialog(
+            onDismiss = { showTimePickerDialog = false },
+            onConfirm = { hour, minute ->
+                val targetAlarmId = timePickerTargetAlarmId
+                if (targetAlarmId != null) {
+                    val targetAlarm = displayAlarms.find { it.id == targetAlarmId }
+                    if (targetAlarm != null) {
+                        val repeatDays = targetAlarm.repeatDays
+                        val snoozeEnabled = targetAlarm.snoozeEnabled
+                        val snoozeDurationMinutes = targetAlarm.snoozeDurationMinutes
+                        onSaveAlarm(
+                            if (targetAlarmId == "__new__") null else targetAlarmId,
+                            hour,
+                            minute,
+                            snoozeEnabled,
+                            snoozeDurationMinutes,
+                            repeatDays
+                        )
+                        if (targetAlarmId == "__new__") {
+                            expandedAlarmId.value = null
                         }
                     }
                 }
-            }
-        }
+                showTimePickerDialog = false
+            },
+            initialHour = selectedHour,
+            initialMinute = selectedMinute,
+            is24Hour = is24Hour
+        )
     }
 
     // Loading overlay during permission flow
@@ -354,6 +316,62 @@ fun AlarmListContent(
                     modifier = Modifier.navigationBarsPadding()
                 ) {
                     Text(text = stringResource(R.string.add_alarm_button), fontSize = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickerDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit,
+    initialHour: Int,
+    initialMinute: Int,
+    is24Hour: Boolean
+) {
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = is24Hour
+    )
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier.padding(24.dp),
+            shape = RoundedCornerShape(28.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    stringResource(R.string.select_time_dialog_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                TimePicker(
+                    state = timePickerState,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = onDismiss
+                    ) {
+                        Text(stringResource(R.string.cancel_button))
+                    }
+                    TextButton(
+                        onClick = {
+                            onConfirm(timePickerState.hour, timePickerState.minute)
+                        }
+                    ) {
+                        Text(stringResource(R.string.ok_button))
+                    }
                 }
             }
         }

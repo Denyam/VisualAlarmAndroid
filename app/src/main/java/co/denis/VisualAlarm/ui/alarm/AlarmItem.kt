@@ -62,9 +62,11 @@ fun AlarmItem(
     Column(
         modifier = contentModifier
     ) {
-        // Header row - split into clickable zones
+        // Header row - whole row clickable for expand/collapse
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onExpandClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Time display and repeat indicator - clickable area for time picker
@@ -101,24 +103,13 @@ fun AlarmItem(
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
 
-            // Expand/collapse indicator - clickable
+            // Expand/collapse indicator
             Icon(
                 imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                 contentDescription = if (expanded) stringResource(R.string.collapse_content_description) else stringResource(R.string.expand_content_description),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = 8.dp, end = 4.dp)
-                    .fillMaxHeight()
-                    .combinedClickable(onClick = onExpandClick)
+                modifier = Modifier.padding(start = 8.dp, end = 4.dp)
             )
-
-            // Empty area for expand/collapse - takes remaining space and is clickable
-            Box(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .fillMaxHeight()
-                    .combinedClickable(onClick = onExpandClick)
-            ) {}
         }
 
         // Expanded edit content
