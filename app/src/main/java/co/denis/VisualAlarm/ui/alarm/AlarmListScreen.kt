@@ -17,19 +17,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,10 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import co.denis.VisualAlarm.AlarmStore
 import co.denis.VisualAlarm.StoredAlarm
+import co.denis.VisualAlarm.Hour
+import co.denis.VisualAlarm.Minute
 import co.denis.VisualAlarm.R
 import co.denis.VisualAlarm.ui.theme.onScrim
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,72 +49,82 @@ fun AlarmListScreen(
     onSaveAlarm: (String?, Int, Int, Boolean, Int, Set<Int>) -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {
-    val navController = rememberNavController()
     val context = LocalContext.current
     // Observe alarms from StateFlow - triggers recomposition on change.
     val persisted by alarmStore.alarms.collectAsState()
 
-    // Bottom sheet state for edit screen
-    val sheetState = rememberModalBottomSheetState()
-    val scope = rememberCoroutineScope()
-    val editingAlarmId = remember { mutableStateOf<String?>(null) }
-    val isSheetVisible = remember { mutableStateOf<Boolean>(false) }
+    // Track which alarm is currently expanded (null = none, "new" = adding new alarm)
+    val expandedAlarmId = remember { mutableStateOf<String?>(null) }
 
-    fun showEditSheet(alarm: StoredAlarm?) {
-        editingAlarmId.value = alarm?.id
-        isSheetVisible.value = true
-        scope.launch { sheetState.show() }
-    }
-
-    fun hideSheet() {
-        scope.launch { sheetState.hide() }.invokeOnCompletion {
-            if (!sheetState.isVisible) {
-                isSheetVisible.value = false
-                editingAlarmId.value = null
-            }
-        }
-    }
-
-    val sheetContent = @Composable {
-        val alarm = editingAlarmId.value?.let { alarmStore.getAlarmById(it) }
-        AlarmEditSheetContent(
-            alarm = alarm,
-            onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
-                onSaveAlarm(editingAlarmId.value, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
-                hideSheet()
-            },
-            onDismiss = { hideSheet() },
-            onDelete = editingAlarmId.value?.let { id ->
-                {
-                    onDeleteAlarm(id)
-                    hideSheet()
-                }
-            }
+    // Create a temporary "new alarm" entry for the add flow
+    val newAlarmEntry = remember {
+        StoredAlarm(
+            id = "__new__",
+            requestCode = -1,
+            hour = Hour.require(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)),
+            minute = Minute.require(Calendar.getInstance().get(Calendar.MINUTE)),
+            enabled = true,
+            snoozeEnabled = true,
+            snoozeDurationMinutes = StoredAlarm.DEFAULT_SNOOZE_MINUTES,
+            repeatDays = emptySet()
         )
     }
 
-    NavHost(navController, startDestination = "list") {
-        composable("list") {
-            AlarmListContent(
-                alarms = persisted,
-                onToggleAlarm = onToggleAlarm,
-                onDeleteAlarm = onDeleteAlarm,
-                onAddAlarm = { showEditSheet(null) },
-                onAlarmClick = { alarm -> showEditSheet(alarm) },
-                isPermissionFlowRunning = isPermissionFlowRunning
-            )
+    // Build the list of alarms to display, with the new alarm entry at the top when adding
+    val displayAlarms = remember(persisted, expandedAlarmId.value) {
+        if (expandedAlarmId.value == "__new__") {
+            listOf(newAlarmEntry) + persisted
+        } else {
+            persisted
         }
     }
 
-    // Modal bottom sheet for editing alarms - overlay on top of the list (only when visible)
-    if (isSheetVisible.value) {
-        ModalBottomSheet(
-            onDismissRequest = { hideSheet() },
-            sheetState = sheetState,
-        ) {
-            sheetContent()
+    fun onAlarmClick(alarm: StoredAlarm) {
+        // If clicking the same expanded alarm, collapse it
+        expandedAlarmId.value = if (expandedAlarmId.value == alarm.id) {
+             null
+        } else {
+            // Expand the clicked alarm (collapses any other)
+            alarm.id
         }
     }
+
+    fun onAddAlarm() {
+        // Insert new alarm entry at top and expand it
+        expandedAlarmId.value = "__new__"
+    }
+
+    fun onSaveAlarmInline(hour: Int, minute: Int, snoozeEnabled: Boolean, snoozeDurationMinutes: Int, repeatDays: Set<Int>) {
+        val alarmId = expandedAlarmId.value
+        onSaveAlarm(if (alarmId == "__new__") null else alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+        expandedAlarmId.value = null
+    }
+
+    fun onCancelAlarmInline() {
+        expandedAlarmId.value = null
+    }
+
+    fun onDeleteAlarmInline(alarmId: String) {
+        onDeleteAlarm(alarmId)
+        if (expandedAlarmId.value == alarmId) {
+            expandedAlarmId.value = null
+        }
+    }
+
+    AlarmListContent(
+        alarms = displayAlarms,
+        persistedAlarms = persisted,
+        onToggleAlarm = onToggleAlarm,
+        onDeleteAlarm = { id -> onDeleteAlarmInline(id) },
+        onAddAlarm = { onAddAlarm() },
+        onAlarmClick = { alarm -> onAlarmClick(alarm) },
+        expandedAlarmId = expandedAlarmId,
+        onSaveAlarmInline = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
+            onSaveAlarmInline(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+        },
+        onCancelAlarmInline = { onCancelAlarmInline() },
+        isPermissionFlowRunning = isPermissionFlowRunning
+    )
 
     // Loading overlay during permission flow
     if (isPermissionFlowRunning.value) {
@@ -149,10 +156,14 @@ fun AlarmListScreen(
 @Composable
 fun AlarmListContent(
     alarms: List<StoredAlarm>,
+    persistedAlarms: List<StoredAlarm>,
     onToggleAlarm: (String, Boolean) -> Unit,
     onDeleteAlarm: (String) -> Unit,
     onAddAlarm: () -> Unit,
     onAlarmClick: (StoredAlarm) -> Unit,
+    expandedAlarmId: MutableState<String?>,
+    onSaveAlarmInline: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
+    onCancelAlarmInline: () -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {
     val context = LocalContext.current
@@ -175,7 +186,7 @@ fun AlarmListContent(
 //                style = MaterialTheme.typography.headlineMedium
 //            )
 
-            if (alarms.isEmpty()) {
+            if (persistedAlarms.isEmpty() && expandedAlarmId.value != "__new__") {
                 Text(
                     text = stringResource(R.string.empty_alarms_text),
                     style = MaterialTheme.typography.bodyLarge,
@@ -189,25 +200,37 @@ fun AlarmListContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(alarms, key = { it.id }) { alarm ->
+                        val isNewAlarm = alarm.id == "__new__"
+                        val isExpanded = expandedAlarmId.value == alarm.id
                         AlarmItem(
                             alarm = alarm,
                             onToggle = onToggleAlarm,
                             onDelete = onDeleteAlarm,
                             onClick = { onAlarmClick(alarm) },
+                            expanded = isExpanded,
+                            onExpandChanged = { newExpanded ->
+                                if (!newExpanded) {
+                                    onCancelAlarmInline()
+                                }
+                            },
+                            onSave = if (isExpanded) onSaveAlarmInline else null,
+                            onCancel = if (isExpanded) onCancelAlarmInline else null,
                             enabled = !isPermissionFlowRunning.value
                         )
                     }
                 }
             }
 
-            // Add a new alarm
-            Button(
-                onClick = onAddAlarm,
-                enabled = !isPermissionFlowRunning.value,
-                // Keep the button above the system gesture/navigation bar
-                modifier = Modifier.navigationBarsPadding()
-            ) {
-                Text(text = stringResource(R.string.add_alarm_button), fontSize = 18.sp)
+            // Add a new alarm button (hidden when new alarm is being added)
+            if (expandedAlarmId.value != "__new__") {
+                Button(
+                    onClick = onAddAlarm,
+                    enabled = !isPermissionFlowRunning.value,
+                    // Keep the button above the system gesture/navigation bar
+                    modifier = Modifier.navigationBarsPadding()
+                ) {
+                    Text(text = stringResource(R.string.add_alarm_button), fontSize = 18.sp)
+                }
             }
         }
     }

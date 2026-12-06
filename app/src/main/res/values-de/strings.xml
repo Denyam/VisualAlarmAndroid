@@ -64,6 +64,8 @@
 
     <!-- Alarm Item -->
     <string name="delete_alarm_content_description">Wecker löschen</string>
+    <string name="expand_content_description">Weckerdetails erweitern</string>
+    <string name="collapse_content_description">Weckerdetails einklappen</string>
 
     <!-- Notification Channel -->
     <string name="alarm_notification_channel_name">Wecker-Benachrichtigungen</string>

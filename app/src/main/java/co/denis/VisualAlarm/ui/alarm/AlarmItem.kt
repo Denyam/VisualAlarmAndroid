@@ -9,8 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -37,61 +43,85 @@ fun AlarmItem(
     onToggle: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onClick: () -> Unit,
+    expanded: Boolean = false,
+    onExpandChanged: ((Boolean) -> Unit)? = null,
+    onSave: ((Int, Int, Boolean, Int, Set<Int>) -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
     val context = LocalContext.current
     val repeatText = getRepeatText(context, alarm.repeatDays)
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .combinedClickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
+
+    val contentModifier = Modifier
+        .fillMaxWidth()
+        .background(MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+        .padding(horizontal = 16.dp, vertical = 6.dp)
+        .animateContentSize()
+
+    Column(
+        modifier = contentModifier
     ) {
-        // Time display and repeat indicator - takes most space
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.Start
+        // Header row - always visible, clickable to toggle expansion
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = {
+                    onExpandChanged?.invoke(!expanded)
+                    onClick()
+                }),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Start
-            )
-            if (repeatText.isNotEmpty()) {
+            // Time display and repeat indicator - takes most space
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.Start
+            ) {
                 Text(
-                    text = repeatText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Start
                 )
+                if (repeatText.isNotEmpty()) {
+                    Text(
+                        text = repeatText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+
+            // Enable/Disable switch
+            Switch(
+                checked = alarm.enabled,
+                onCheckedChange = if (enabled) { newEnabled ->
+                    onToggle(alarm.id, newEnabled)
+                } else null,
+                enabled = enabled
+            )
+
+            // Expand/collapse indicator
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) stringResource(R.string.collapse_content_description) else stringResource(R.string.expand_content_description),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+            )
         }
 
-        // Enable/Disable switch
-        Switch(
-            checked = alarm.enabled,
-            onCheckedChange = if (enabled) { newEnabled ->
-                onToggle(alarm.id, newEnabled)
-            } else null,
-            enabled = enabled
-        )
-
-        // Delete alarm button
-        Button(
-            onClick = { onDelete(alarm.id) },
-            enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.delete_alarm_content_description)
+        // Expanded edit content
+        AnimatedVisibility(visible = expanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AlarmEditContent(
+                alarm = alarm,
+                onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
+                    onSave?.invoke(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+                },
+                onCancel = {
+                    onCancel?.invoke()
+                    onExpandChanged?.invoke(false)
+                },
+                onDelete = { onDelete(alarm.id) }
             )
         }
     }
