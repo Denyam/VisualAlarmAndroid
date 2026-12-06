@@ -154,7 +154,6 @@ fun AlarmListScreen(
     fun onSaveAlarmInline(hour: Int, minute: Int, snoozeEnabled: Boolean, snoozeDurationMinutes: Int, repeatDays: Set<Int>) {
         val alarmId = expandedAlarmId.value
         onSaveAlarm(if (alarmId == "__new__") null else alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
-        expandedAlarmId.value = null
     }
 
     fun onCancelAlarmInline() {
