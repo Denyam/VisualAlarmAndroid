@@ -85,9 +85,11 @@ internal fun getOrderedWeekDays(context: android.content.Context): List<DayItem>
  * Can be used in expanded alarm rows, bottom sheets, or dialogs.
  *
  * @param alarm The alarm being edited, or null for adding a new alarm
- * @param onSave Called when user saves: (hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
- * @param onCancel Called when user cancels editing
+ * @param onSave Called when any value changes: (hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+ * @param onCancel Called when user cancels editing (only for new alarms)
  * @param onDelete Called when user deletes the alarm (only for existing alarms)
+ * @param initialHour Initial hour value (used when time picker is handled externally)
+ * @param initialMinute Initial minute value (used when time picker is handled externally)
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -95,21 +97,11 @@ fun AlarmEditContent(
     alarm: StoredAlarm?,
     onSave: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
     onCancel: () -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    initialHour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+    initialMinute: Int = Calendar.getInstance().get(Calendar.MINUTE)
 ) {
-    val scope = rememberCoroutineScope()
-    var showTimePickerDialog by remember { mutableStateOf(false) }
-
     // Initial values from alarm or defaults
-    val currentTime = Calendar.getInstance()
-    var selectedHour by rememberSaveable {
-        mutableStateOf(alarm?.hour?.value ?: currentTime.get(Calendar.HOUR_OF_DAY))
-    }
-
-    var selectedMinute by rememberSaveable {
-        mutableStateOf(alarm?.minute?.value ?: currentTime.get(Calendar.MINUTE))
-    }
-
     var repeatDays by rememberSaveable { mutableStateOf<Set<Int>>(alarm?.repeatDays ?: emptySet()) }
     var snoozeEnabled by rememberSaveable { mutableStateOf(alarm?.snoozeEnabled ?: true) }
     var sliderPosition by remember {
@@ -130,64 +122,23 @@ fun AlarmEditContent(
     fun snoozeString() = snoozeDuration().toString()
 
     val context = LocalContext.current
-    // Use system 12/24 hour format setting
-    val is24Hour = TimeFormatUtil.is24HourFormat(context)
+    val isNewAlarm = alarm == null || alarm.id == "__new__"
 
-    // TimePicker state for the dialog
-    val timePickerState = rememberTimePickerState(
-        initialHour = selectedHour,
-        initialMinute = selectedMinute,
-        is24Hour = is24Hour
-    )
-
-    // Sync timePickerState with selectedHour/selectedMinute
-    DisposableEffect(selectedHour, selectedMinute) {
-        timePickerState.hour = selectedHour
-        timePickerState.minute = selectedMinute
-        onDispose { }
+    // Auto-save helper: calls onSave with current values
+    fun autoSave() {
+        onSave(
+            initialHour,
+            initialMinute,
+            snoozeEnabled,
+            snoozeDuration(),
+            repeatDays
+        )
     }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Title
-        Text(
-            text = if (alarm == null) stringResource(R.string.add_alarm_sheet_title) else stringResource(R.string.edit_alarm_sheet_title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-
-        // Time picker button
-        Button(
-            onClick = { showTimePickerDialog = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.time_label),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = TimeFormatUtil.formatTime(context, selectedHour, selectedMinute),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
         // Repeat days
         Column(
             modifier = Modifier
@@ -211,6 +162,7 @@ fun AlarmEditContent(
                             } else {
                                 repeatDays = repeatDays + dayItem.dayOfWeek
                             }
+                            autoSave()
                         },
                         label = { Text(text = stringResource(dayItem.shortNameRes), style = MaterialTheme.typography.labelLarge) },
                         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
@@ -233,7 +185,10 @@ fun AlarmEditContent(
             Text(text = stringResource(R.string.snooze_label), style = MaterialTheme.typography.bodyLarge)
             Switch(
                 checked = snoozeEnabled,
-                onCheckedChange = { snoozeEnabled = it }
+                onCheckedChange = { newValue ->
+                    snoozeEnabled = newValue
+                    autoSave()
+                }
             )
         }
 
@@ -256,12 +211,14 @@ fun AlarmEditContent(
                         valueRange = 1f..20f,
                         onValueChange = { newValue ->
                             sliderPosition = newValue
+                            autoSave()
                         }
                     )
                     androidx.compose.material3.TextField(
                         value = snoozeString(),
                         onValueChange = { newValue ->
                             sliderPosition = clampedSnoozeDuration(newValue).toFloat()
+                            autoSave()
                         },
                         modifier = Modifier.width(60.dp),
                         singleLine = true
@@ -271,7 +228,7 @@ fun AlarmEditContent(
             }
         }
 
-        // Action buttons
+        // Action buttons - only Cancel for new alarms, only Delete for existing alarms
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -283,94 +240,33 @@ fun AlarmEditContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Delete button (only for editing existing alarm)
-                onDelete?.let { deleteAction ->
+                if (isNewAlarm) {
+                    // Cancel button for new alarms
                     Button(
-                        onClick = {
-                            deleteAction()
-                            onCancel()
-                        },
+                        onClick = onCancel,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     ) {
-                        Text(text = stringResource(R.string.delete_button), fontSize = 16.sp)
+                        Text(text = stringResource(R.string.cancel_button), fontSize = 16.sp)
                     }
-                }
-
-                // Cancel button
-                Button(
-                    onClick = onCancel,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(text = stringResource(R.string.cancel_button), fontSize = 16.sp)
-                }
-
-                // Save button
-                Button(
-                    onClick = {
-                        onSave(
-                            selectedHour,
-                            selectedMinute,
-                            snoozeEnabled,
-                            snoozeDuration(),
-                            repeatDays
-                        )
-                        onCancel()
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(text = if (alarm == null) stringResource(R.string.add_button) else stringResource(R.string.save_button), fontSize = 16.sp)
-                }
-            }
-        }
-    }
-
-    // Time Picker Dialog
-    if (showTimePickerDialog) {
-        Dialog(
-            onDismissRequest = { showTimePickerDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Card(
-                modifier = Modifier.padding(24.dp),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.select_time_dialog_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    TimePicker(
-                        state = timePickerState,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(
-                            onClick = { showTimePickerDialog = false }
-                        ) {
-                            Text(stringResource(R.string.cancel_button))
-                        }
-                        TextButton(
+                } else {
+                    // Delete button for existing alarms
+                    onDelete?.let { deleteAction ->
+                        Button(
                             onClick = {
-                                selectedHour = timePickerState.hour
-                                selectedMinute = timePickerState.minute
-                                showTimePickerDialog = false
-                            }
+                                deleteAction()
+                                onCancel()
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         ) {
-                            Text(stringResource(R.string.ok_button))
+                            Text(text = stringResource(R.string.delete_button), fontSize = 16.sp)
                         }
                     }
                 }
@@ -383,13 +279,15 @@ fun AlarmEditContent(
 @Composable
 @Deprecated(
     "Use AlarmEditContent instead. This bottom sheet version is kept for backward compatibility.",
-    ReplaceWith("AlarmEditContent(alarm, onSave, onCancel, onDelete)")
+    ReplaceWith("AlarmEditContent(alarm, onSave, onCancel, onDelete, initialHour, initialMinute)")
 )
 fun AlarmEditSheetContent(
     alarm: StoredAlarm?,
     onSave: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
     onDismiss: () -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    initialHour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+    initialMinute: Int = Calendar.getInstance().get(Calendar.MINUTE)
 ) {
     val scope = rememberCoroutineScope()
     var showTimePickerDialog by remember { mutableStateOf(false) }
@@ -702,7 +600,9 @@ fun AlarmEditContentAddPreview() {
                 alarm = null,
                 onSave = { _, _, _, _, _ -> },
                 onCancel = { },
-                onDelete = null
+                onDelete = null,
+                initialHour = 7,
+                initialMinute = 30
             )
         }
     }
@@ -734,7 +634,9 @@ fun AlarmEditContentEditPreview() {
                 alarm = mockAlarm,
                 onSave = { _, _, _, _, _ -> },
                 onCancel = { },
-                onDelete = { }
+                onDelete = { },
+                initialHour = 7,
+                initialMinute = 30
             )
         }
     }
@@ -766,7 +668,9 @@ fun AlarmEditContentSnoozeDisabledPreview() {
                 alarm = mockAlarm,
                 onSave = { _, _, _, _, _ -> },
                 onCancel = { },
-                onDelete = { }
+                onDelete = { },
+                initialHour = 22,
+                initialMinute = 0
             )
         }
     }
@@ -789,7 +693,9 @@ fun AlarmEditContentAddDarkPreview() {
                 alarm = null,
                 onSave = { _, _, _, _, _ -> },
                 onCancel = { },
-                onDelete = null
+                onDelete = null,
+                initialHour = 7,
+                initialMinute = 30
             )
         }
     }

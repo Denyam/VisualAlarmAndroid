@@ -14,22 +14,33 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import co.denis.VisualAlarm.AlarmStore
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.Hour
@@ -56,8 +67,25 @@ fun AlarmListScreen(
     // Track which alarm is currently expanded (null = none, "new" = adding new alarm)
     val expandedAlarmId = remember { mutableStateOf<String?>(null) }
 
+    // Time picker state
+    var showTimePickerDialog by remember { mutableStateOf<Boolean>(false) }
+    var timePickerTargetAlarmId by remember { mutableStateOf<String?>(null) }
+    var selectedHour by rememberSaveable { mutableStateOf<Int>(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    var selectedMinute by rememberSaveable { mutableStateOf<Int>(Calendar.getInstance().get(Calendar.MINUTE)) }
+    val is24Hour = co.denis.VisualAlarm.util.TimeFormatUtil.is24HourFormat(context)
+    val timePickerState = rememberTimePickerState(
+        initialHour = selectedHour,
+        initialMinute = selectedMinute,
+        is24Hour = is24Hour
+    )
+    DisposableEffect(selectedHour, selectedMinute) {
+        timePickerState.hour = selectedHour
+        timePickerState.minute = selectedMinute
+        onDispose { }
+    }
+
     // Create a temporary "new alarm" entry for the add flow
-    val newAlarmEntry = remember {
+    val newAlarmEntry = remember { mutableStateOf<StoredAlarm>(
         StoredAlarm(
             id = "__new__",
             requestCode = -1,
@@ -68,12 +96,12 @@ fun AlarmListScreen(
             snoozeDurationMinutes = StoredAlarm.DEFAULT_SNOOZE_MINUTES,
             repeatDays = emptySet()
         )
-    }
+    ) }
 
     // Build the list of alarms to display, with the new alarm entry at the top when adding
-    val displayAlarms = remember(persisted, expandedAlarmId.value) {
+    val displayAlarms = remember(persisted, expandedAlarmId.value, newAlarmEntry.value) {
         if (expandedAlarmId.value == "__new__") {
-            listOf(newAlarmEntry) + persisted
+            listOf(newAlarmEntry.value) + persisted
         } else {
             persisted
         }
@@ -90,8 +118,36 @@ fun AlarmListScreen(
     }
 
     fun onAddAlarm() {
-        // Insert new alarm entry at top and expand it
+        // Update new alarm entry with current time
+        val now = Calendar.getInstance()
+        newAlarmEntry.value = newAlarmEntry.value.copy(
+            hour = Hour.require(now.get(Calendar.HOUR_OF_DAY)),
+            minute = Minute.require(now.get(Calendar.MINUTE))
+        )
+        // Insert new alarm entry at top, expand it, and show time picker immediately
         expandedAlarmId.value = "__new__"
+        // Show time picker immediately for new alarm
+        timePickerTargetAlarmId = "__new__"
+        selectedHour = newAlarmEntry.value.hour.value
+        selectedMinute = newAlarmEntry.value.minute.value
+        showTimePickerDialog = true
+    }
+
+    fun onTimeClick(alarm: StoredAlarm) {
+        // Open time picker for this alarm
+        timePickerTargetAlarmId = alarm.id
+        selectedHour = alarm.hour.value
+        selectedMinute = alarm.minute.value
+        showTimePickerDialog = true
+    }
+
+    fun onExpandClick(alarm: StoredAlarm) {
+        // Toggle expansion for this alarm
+        expandedAlarmId.value = if (expandedAlarmId.value == alarm.id) {
+            null
+        } else {
+            alarm.id
+        }
     }
 
     fun onSaveAlarmInline(hour: Int, minute: Int, snoozeEnabled: Boolean, snoozeDurationMinutes: Int, repeatDays: Set<Int>) {
@@ -117,7 +173,8 @@ fun AlarmListScreen(
         onToggleAlarm = onToggleAlarm,
         onDeleteAlarm = { id -> onDeleteAlarmInline(id) },
         onAddAlarm = { onAddAlarm() },
-        onAlarmClick = { alarm -> onAlarmClick(alarm) },
+        onTimeClick = { alarm -> onTimeClick(alarm) },
+        onExpandClick = { alarm -> onExpandClick(alarm) },
         expandedAlarmId = expandedAlarmId,
         onSaveAlarmInline = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
             onSaveAlarmInline(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
@@ -125,6 +182,77 @@ fun AlarmListScreen(
         onCancelAlarmInline = { onCancelAlarmInline() },
         isPermissionFlowRunning = isPermissionFlowRunning
     )
+
+    // Time Picker Dialog
+    if (showTimePickerDialog) {
+        Dialog(
+            onDismissRequest = { showTimePickerDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Card(
+                modifier = Modifier.padding(24.dp),
+                shape = RoundedCornerShape(28.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.select_time_dialog_title),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    TimePicker(
+                        state = timePickerState,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { showTimePickerDialog = false }
+                        ) {
+                            Text(stringResource(R.string.cancel_button))
+                        }
+                        TextButton(
+                            onClick = {
+                                selectedHour = timePickerState.hour
+                                selectedMinute = timePickerState.minute
+                                // Save the time for the target alarm
+                                val targetAlarmId = timePickerTargetAlarmId
+                                if (targetAlarmId != null) {
+                                    // Find the alarm in displayAlarms
+                                    val targetAlarm = displayAlarms.find { it.id == targetAlarmId }
+                                    if (targetAlarm != null) {
+                                        // Get current values for other fields
+                                        val repeatDays = targetAlarm.repeatDays
+                                        val snoozeEnabled = targetAlarm.snoozeEnabled
+                                        val snoozeDurationMinutes = targetAlarm.snoozeDurationMinutes
+                                        // Call onSaveAlarm with updated time
+                                        onSaveAlarm(
+                                            if (targetAlarmId == "__new__") null else targetAlarmId,
+                                            timePickerState.hour,
+                                            timePickerState.minute,
+                                            snoozeEnabled,
+                                            snoozeDurationMinutes,
+                                            repeatDays
+                                        )
+                                        // If it was a new alarm, collapse the inline editor
+                                        if (targetAlarmId == "__new__") {
+                                            expandedAlarmId.value = null
+                                        }
+                                    }
+                                }
+                                showTimePickerDialog = false
+                            }
+                        ) {
+                            Text(stringResource(R.string.ok_button))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // Loading overlay during permission flow
     if (isPermissionFlowRunning.value) {
@@ -160,7 +288,8 @@ fun AlarmListContent(
     onToggleAlarm: (String, Boolean) -> Unit,
     onDeleteAlarm: (String) -> Unit,
     onAddAlarm: () -> Unit,
-    onAlarmClick: (StoredAlarm) -> Unit,
+    onTimeClick: (StoredAlarm) -> Unit,
+    onExpandClick: (StoredAlarm) -> Unit,
     expandedAlarmId: MutableState<String?>,
     onSaveAlarmInline: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
     onCancelAlarmInline: () -> Unit,
@@ -200,19 +329,14 @@ fun AlarmListContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(alarms, key = { it.id }) { alarm ->
-                        val isNewAlarm = alarm.id == "__new__"
                         val isExpanded = expandedAlarmId.value == alarm.id
                         AlarmItem(
                             alarm = alarm,
                             onToggle = onToggleAlarm,
                             onDelete = onDeleteAlarm,
-                            onClick = { onAlarmClick(alarm) },
+                            onTimeClick = { onTimeClick(alarm) },
+                            onExpandClick = { onExpandClick(alarm) },
                             expanded = isExpanded,
-                            onExpandChanged = { newExpanded ->
-                                if (!newExpanded) {
-                                    onCancelAlarmInline()
-                                }
-                            },
                             onSave = if (isExpanded) onSaveAlarmInline else null,
                             onCancel = if (isExpanded) onCancelAlarmInline else null,
                             enabled = !isPermissionFlowRunning.value
