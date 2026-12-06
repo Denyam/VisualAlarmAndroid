@@ -46,6 +46,7 @@ fun AlarmItem(
     onDelete: (String) -> Unit,
     onTimeClick: () -> Unit,
     onExpandClick: () -> Unit,
+    modifier: Modifier = Modifier,
     expanded: Boolean = false,
     onSave: ((Int, Int, Boolean, Int, Set<Int>) -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
@@ -54,7 +55,7 @@ fun AlarmItem(
     val context = LocalContext.current
     val repeatText = getRepeatText(context, alarm.repeatDays)
 
-    val contentModifier = Modifier
+    val contentModifier = modifier
         .fillMaxWidth()
         .background(MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
         .padding(horizontal = 16.dp, vertical = 6.dp)
