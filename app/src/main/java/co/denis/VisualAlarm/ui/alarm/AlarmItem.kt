@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
@@ -72,7 +73,6 @@ fun AlarmItem(
             // Time display and repeat indicator - clickable area for time picker
             Column(
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxHeight()
                     .padding(vertical = 8.dp)
                     .combinedClickable(onClick = onTimeClick),
@@ -82,7 +82,8 @@ fun AlarmItem(
                     text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Start
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.wrapContentWidth()
                 )
                 if (repeatText.isNotEmpty()) {
                     Text(
@@ -93,17 +94,18 @@ fun AlarmItem(
                 }
             }
 
-            // Enable/Disable switch
+            // Spacer pushes controls to the right
+            Spacer(modifier = Modifier.weight(1f))
+
             Switch(
                 checked = alarm.enabled,
                 onCheckedChange = if (enabled) { newEnabled ->
                     onToggle(alarm.id, newEnabled)
                 } else null,
                 enabled = enabled,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                modifier = Modifier.padding(end = 8.dp)
             )
 
-            // Expand/collapse indicator
             Icon(
                 imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                 contentDescription = if (expanded) stringResource(R.string.collapse_content_description) else stringResource(R.string.expand_content_description),
