@@ -24,18 +24,22 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
@@ -135,6 +139,20 @@ fun AlarmEditContent(
         )
     }
 
+    // Debounced auto-save for slider/text field changes
+    // Only saves after user stops interacting for 300ms
+    var debouncedSliderPosition by remember { mutableStateOf(sliderPosition) }
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    LaunchedEffect(sliderPosition) {
+        snapshotFlow { sliderPosition }
+            .debounce(300)
+            .distinctUntilChanged()
+            .collect { newPosition ->
+                debouncedSliderPosition = newPosition
+                autoSave()
+            }
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -211,14 +229,12 @@ fun AlarmEditContent(
                         valueRange = 1f..20f,
                         onValueChange = { newValue ->
                             sliderPosition = newValue
-                            autoSave()
                         }
                     )
                     androidx.compose.material3.TextField(
                         value = snoozeString(),
                         onValueChange = { newValue ->
                             sliderPosition = clampedSnoozeDuration(newValue).toFloat()
-                            autoSave()
                         },
                         modifier = Modifier.width(60.dp),
                         singleLine = true
