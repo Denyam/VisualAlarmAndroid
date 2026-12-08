@@ -47,7 +47,7 @@ fun AlarmItem(
 ) {
     val context = LocalContext.current
     val repeatText = getRepeatText(context, alarm.repeatDays)
-    
+
     val contentModifier = modifier
         .fillMaxWidth()
         .background(
@@ -162,7 +162,8 @@ fun getRepeatText(context: android.content.Context, repeatDays: Set<Int>): Strin
             Calendar.SUNDAY to R.string.day_sun_long
         )
         // Order by locale's first day of week
-        val calendar = Calendar.getInstance(context.resources.configuration.locales.get(0))
+        val locale = if (context.resources.configuration.locales.size() > 0) context.resources.configuration.locales[0] else java.util.Locale.getDefault()
+        val calendar = Calendar.getInstance(locale)
         val firstDayOfWeek = calendar.firstDayOfWeek
         val sortedDays = repeatDays.sortedBy { day ->
             ((day - firstDayOfWeek + 7) % 7)

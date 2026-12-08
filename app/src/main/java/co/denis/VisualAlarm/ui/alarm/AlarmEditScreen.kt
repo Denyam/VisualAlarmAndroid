@@ -62,7 +62,8 @@ private val dayMap = mapOf(
 )
 
 internal fun getOrderedWeekDays(context: android.content.Context): List<DayItem> {
-    val calendar = Calendar.getInstance(context.resources.configuration.locales.get(0))
+    val locale = if (context.resources.configuration.locales.size() > 0) context.resources.configuration.locales[0] else java.util.Locale.getDefault()
+    val calendar = Calendar.getInstance(locale)
     val firstDayOfWeek = calendar.firstDayOfWeek
     val days = mutableListOf<DayItem>()
     for (offset in 0..6) {
