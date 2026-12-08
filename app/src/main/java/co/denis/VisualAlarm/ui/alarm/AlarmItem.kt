@@ -66,9 +66,7 @@ fun AlarmItem(
     ) {
         // Header row - whole row clickable for expand/collapse
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onExpandClick),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Time display and repeat indicator - clickable area for time picker
