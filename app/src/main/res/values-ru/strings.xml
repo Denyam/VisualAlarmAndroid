@@ -64,6 +64,8 @@
 
     <!-- Alarm Item -->
     <string name="delete_alarm_content_description">Удалить будильник</string>
+    <string name="expand_content_description">Раскрыть детали будильника</string>
+    <string name="collapse_content_description">Свернуть детали будильника</string>
 
     <!-- Notification Channel -->
     <string name="alarm_notification_channel_name">Уведомления будильника</string>

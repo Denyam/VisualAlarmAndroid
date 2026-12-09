@@ -1,30 +1,31 @@
 package co.denis.VisualAlarm.ui.alarm
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import co.denis.VisualAlarm.R
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.util.TimeFormatUtil
@@ -36,62 +37,97 @@ fun AlarmItem(
     alarm: StoredAlarm,
     onToggle: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
-    onClick: () -> Unit,
+    onTimeClick: () -> Unit,
+    onExpandClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    onSave: ((Int, Int, Boolean, Int, Set<Int>) -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
     val context = LocalContext.current
     val repeatText = getRepeatText(context, alarm.repeatDays)
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .combinedClickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
+
+    val contentModifier = modifier
+        .fillMaxWidth()
+        .background(
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+        )
+        .combinedClickable(onClick = onExpandClick)
+        .padding(horizontal = 16.dp, vertical = 6.dp)
+        .animateContentSize()
+
+    Column(
+        modifier = contentModifier
     ) {
-        // Time display and repeat indicator - takes most space
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.Start
+        // Header row - whole row clickable for expand/collapse
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Start
-            )
-            if (repeatText.isNotEmpty()) {
+            // Time display and repeat indicator - clickable area for time picker
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(vertical = 8.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    )
+                    .combinedClickable(onClick = onTimeClick),
+                horizontalAlignment = Alignment.Start
+            ) {
                 Text(
-                    text = repeatText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = TimeFormatUtil.formatTime(context, alarm.hour.value, alarm.minute.value),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.wrapContentWidth()
                 )
+                if (repeatText.isNotEmpty()) {
+                    Text(
+                        text = repeatText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+
+            // Spacer pushes controls to the right
+            Spacer(modifier = Modifier.weight(1f))
+
+            Switch(
+                checked = alarm.enabled,
+                onCheckedChange = if (enabled) { newEnabled ->
+                    onToggle(alarm.id, newEnabled)
+                } else null,
+                enabled = enabled,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) stringResource(R.string.collapse_content_description) else stringResource(R.string.expand_content_description),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+            )
         }
 
-        // Enable/Disable switch
-        Switch(
-            checked = alarm.enabled,
-            onCheckedChange = if (enabled) { newEnabled ->
-                onToggle(alarm.id, newEnabled)
-            } else null,
-            enabled = enabled
-        )
-
-        // Delete alarm button
-        Button(
-            onClick = { onDelete(alarm.id) },
-            enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.delete_alarm_content_description)
+        // Expanded edit content
+        AnimatedVisibility(visible = expanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AlarmEditContent(
+                alarm = alarm,
+                onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
+                    onSave?.invoke(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+                },
+                onCancel = {
+                    onCancel?.invoke()
+                },
+                onDelete = { onDelete(alarm.id) },
+                initialHour = alarm.hour.value,
+                initialMinute = alarm.minute.value
             )
         }
     }
@@ -126,7 +162,8 @@ fun getRepeatText(context: android.content.Context, repeatDays: Set<Int>): Strin
             Calendar.SUNDAY to R.string.day_sun_long
         )
         // Order by locale's first day of week
-        val calendar = Calendar.getInstance(context.resources.configuration.locales.get(0))
+        val locale = if (context.resources.configuration.locales.size() > 0) context.resources.configuration.locales[0] else java.util.Locale.getDefault()
+        val calendar = Calendar.getInstance(locale)
         val firstDayOfWeek = calendar.firstDayOfWeek
         val sortedDays = repeatDays.sortedBy { day ->
             ((day - firstDayOfWeek + 7) % 7)

@@ -64,6 +64,8 @@
 
     <!-- Alarm Item -->
     <string name="delete_alarm_content_description">Delete alarm</string>
+    <string name="expand_content_description">Expand alarm details</string>
+    <string name="collapse_content_description">Collapse alarm details</string>
 
     <!-- Notification Channel -->
     <string name="alarm_notification_channel_name">Alarm Notifications</string>
