@@ -75,7 +75,7 @@ internal fun getOrderedWeekDays(context: android.content.Context): List<DayItem>
 
 /**
  * Shared alarm editing fields content (repeat days, snooze toggle, snooze duration).
- * This is the reusable core used by both [AlarmEditContent].
+ * This is the reusable core used by [AlarmEditContent].
  *
  * @param alarm The alarm being edited, or null for adding a new alarm
  * @param repeatDays Current repeat days selection, updated on change
@@ -100,6 +100,8 @@ private fun AlarmEditFieldsContent(
 ) {
     val context = LocalContext.current
 
+    var snoozeStringIsEmpty by rememberSaveable { mutableStateOf(false) }
+
     fun snoozeDuration() = sliderPosition.roundToInt()
 
     fun clampedSnoozeDuration(enteredDuration: String) = max(
@@ -109,7 +111,7 @@ private fun AlarmEditFieldsContent(
             20)
     )
 
-    fun snoozeString() = snoozeDuration().toString()
+    fun snoozeString() = if (snoozeStringIsEmpty) "" else snoozeDuration().toString()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -181,12 +183,18 @@ private fun AlarmEditFieldsContent(
                         modifier = Modifier.weight(1f),
                         value = sliderPosition,
                         valueRange = 1f..20f,
-                        onValueChange = onSliderPositionChange
+                        onValueChange = { newValue ->
+                            snoozeStringIsEmpty = false
+                            onSliderPositionChange(newValue)
+                        }
                     )
                     androidx.compose.material3.TextField(
                         value = snoozeString(),
                         onValueChange = { newValue ->
-                            onSliderPositionChange(clampedSnoozeDuration(newValue).toFloat())
+                            snoozeStringIsEmpty = newValue.isEmpty()
+                            if (newValue.isNotEmpty()) {
+                                onSliderPositionChange(clampedSnoozeDuration(newValue).toFloat())
+                            }
                         },
                         modifier = Modifier.width(60.dp),
                         singleLine = true
@@ -243,16 +251,12 @@ fun AlarmEditContent(
 
     // Debounced auto-save for slider/text field changes
     // Only saves after user stops interacting for 300ms
-    var debouncedSliderPosition by remember { mutableStateOf(sliderPosition) }
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(sliderPosition) {
         snapshotFlow { sliderPosition }
             .debounce(300)
             .distinctUntilChanged()
-            .collect { newPosition ->
-                debouncedSliderPosition = newPosition
-                autoSave()
-            }
+            .collect { autoSave() }
     }
 
     Column(
