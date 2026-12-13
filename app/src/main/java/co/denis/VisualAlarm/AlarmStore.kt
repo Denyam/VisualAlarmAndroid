@@ -148,7 +148,7 @@ class AlarmStore(private val context: Context) {
             enabled = true,
             snoozeEnabled = true,
             repeatDays = emptySet(),
-            gradualIncreaseEnabled = false,
+            gradualIncreaseEnabled = true,
             gradualIncreaseDurationSeconds = StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS
         )
     )

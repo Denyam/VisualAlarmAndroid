@@ -32,7 +32,6 @@ class GradualIncreaseController(private val durationSeconds: Int) {
                 onProgress(value)
                 delay(actualStepDelayMs)
             }
-            onProgress(END_VALUE)
             onComplete()
         }
     }
