@@ -22,7 +22,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }} 
         with:
-          model: nvidia/nvidia/nemotron-3-ultra-550b-a55b
+          model: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
           prompt: |
             Review this pull request:
             - Pull request number: ${{ github.event.pull_request.number }}
