@@ -96,6 +96,10 @@ private fun AlarmEditFieldsContent(
     onSnoozeEnabledChange: (Boolean) -> Unit,
     sliderPosition: Float,
     onSliderPositionChange: (Float) -> Unit,
+    gradualIncreaseEnabled: Boolean,
+    onGradualIncreaseEnabledChange: (Boolean) -> Unit,
+    gradualIncreaseDuration: Float,
+    onGradualIncreaseDurationChange: (Float) -> Unit,
     horizontalPadding: Dp = 16.dp
 ) {
     val context = LocalContext.current
@@ -203,6 +207,59 @@ private fun AlarmEditFieldsContent(
                 }
             }
         }
+
+        // Gradual increase toggle
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = stringResource(R.string.gradual_increase_label), style = MaterialTheme.typography.bodyLarge)
+            Switch(
+                checked = gradualIncreaseEnabled,
+                onCheckedChange = onGradualIncreaseEnabledChange
+            )
+        }
+
+        // Gradual increase duration - animated visibility preserves layout space during animation
+        AnimatedVisibility(visible = gradualIncreaseEnabled) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = stringResource(R.string.gradual_increase_duration_label), style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Slider(
+                        modifier = Modifier.weight(1f),
+                        value = gradualIncreaseDuration,
+                        valueRange = 15f..300f,
+                        steps = 19,
+                        onValueChange = { newValue ->
+                            onGradualIncreaseDurationChange(newValue)
+                        }
+                    )
+                    androidx.compose.material3.TextField(
+                        value = gradualIncreaseDuration.roundToInt().toString(),
+                        onValueChange = { newValue ->
+                            if (newValue.isNotEmpty()) {
+                                val clamped = newValue.toIntOrNull()?.coerceIn(15, 300) ?: 60
+                                onGradualIncreaseDurationChange(clamped.toFloat())
+                            }
+                        },
+                        modifier = Modifier.width(60.dp),
+                        singleLine = true
+                    )
+                    Text(text = stringResource(R.string.gradual_increase_duration_seconds_suffix), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
     }
 }
 
@@ -211,7 +268,7 @@ private fun AlarmEditFieldsContent(
  * Can be used in expanded alarm rows, bottom sheets, or dialogs.
  *
  * @param alarm The alarm being edited, or null for adding a new alarm
- * @param onSave Called when any value changes: (hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+ * @param onSave Called when any value changes: (hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
  * @param onCancel Called when user cancels editing (only for new alarms)
  * @param onDelete Called when user deletes the alarm (only for existing alarms)
  * @param initialHour Initial hour value (used when time picker is handled externally)
@@ -221,7 +278,7 @@ private fun AlarmEditFieldsContent(
 @Composable
 fun AlarmEditContent(
     alarm: StoredAlarm?,
-    onSave: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
+    onSave: (Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)? = null,
     initialHour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
@@ -235,6 +292,12 @@ fun AlarmEditContent(
             (alarm?.snoozeDurationMinutes ?: StoredAlarm.DEFAULT_SNOOZE_MINUTES).toFloat()
         )
     }
+    var gradualIncreaseEnabled by rememberSaveable { mutableStateOf(alarm?.gradualIncreaseEnabled ?: true) }
+    var gradualIncreaseDuration by remember {
+        mutableStateOf(
+            (alarm?.gradualIncreaseDurationSeconds ?: StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS).toFloat()
+        )
+    }
 
     val isNewAlarm = alarm == null || alarm.id == "__new__"
 
@@ -245,7 +308,9 @@ fun AlarmEditContent(
             initialMinute,
             snoozeEnabled,
             sliderPosition.roundToInt(),
-            repeatDays
+            repeatDays,
+            gradualIncreaseEnabled,
+            gradualIncreaseDuration.roundToInt()
         )
     }
 
@@ -254,6 +319,13 @@ fun AlarmEditContent(
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(sliderPosition) {
         snapshotFlow { sliderPosition }
+            .debounce(300)
+            .distinctUntilChanged()
+            .collect { autoSave() }
+    }
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    LaunchedEffect(gradualIncreaseDuration) {
+        snapshotFlow { gradualIncreaseDuration }
             .debounce(300)
             .distinctUntilChanged()
             .collect { autoSave() }
@@ -278,6 +350,16 @@ fun AlarmEditContent(
             sliderPosition = sliderPosition,
             onSliderPositionChange = { newPosition ->
                 sliderPosition = newPosition
+                // autoSave() is called by debounced flow after 300ms of inactivity
+            },
+            gradualIncreaseEnabled = gradualIncreaseEnabled,
+            onGradualIncreaseEnabledChange = { newValue ->
+                gradualIncreaseEnabled = newValue
+                autoSave()
+            },
+            gradualIncreaseDuration = gradualIncreaseDuration,
+            onGradualIncreaseDurationChange = { newValue ->
+                gradualIncreaseDuration = newValue
                 // autoSave() is called by debounced flow after 300ms of inactivity
             },
             horizontalPadding = 16.dp
@@ -344,7 +426,7 @@ fun AlarmEditContentAddPreview() {
         Column(modifier = Modifier.padding(16.dp)) {
             AlarmEditContent(
                 alarm = null,
-                onSave = { _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _ -> },
                 onCancel = { },
                 onDelete = null,
                 initialHour = 7,
@@ -374,11 +456,13 @@ fun AlarmEditContentEditPreview() {
                 enabled = true,
                 snoozeEnabled = true,
                 snoozeDurationMinutes = 10,
-                repeatDays = setOf(Calendar.MONDAY, Calendar.WEDNESDAY, Calendar.FRIDAY)
+                repeatDays = setOf(Calendar.MONDAY, Calendar.WEDNESDAY, Calendar.FRIDAY),
+                gradualIncreaseEnabled = true,
+                gradualIncreaseDurationSeconds = 60
             )
             AlarmEditContent(
                 alarm = mockAlarm,
-                onSave = { _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _ -> },
                 onCancel = { },
                 onDelete = { },
                 initialHour = 7,
@@ -408,11 +492,13 @@ fun AlarmEditContentSnoozeDisabledPreview() {
                 enabled = true,
                 snoozeEnabled = false,
                 snoozeDurationMinutes = 9,
-                repeatDays = emptySet()
+                repeatDays = emptySet(),
+                gradualIncreaseEnabled = false,
+                gradualIncreaseDurationSeconds = 60
             )
             AlarmEditContent(
                 alarm = mockAlarm,
-                onSave = { _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _ -> },
                 onCancel = { },
                 onDelete = { },
                 initialHour = 22,
@@ -437,7 +523,7 @@ fun AlarmEditContentAddDarkPreview() {
         Column(modifier = Modifier.padding(16.dp)) {
             AlarmEditContent(
                 alarm = null,
-                onSave = { _, _, _, _, _ -> },
+                onSave = { _, _, _, _, _, _, _ -> },
                 onCancel = { },
                 onDelete = null,
                 initialHour = 7,

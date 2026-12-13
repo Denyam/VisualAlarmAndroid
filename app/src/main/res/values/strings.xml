@@ -32,6 +32,9 @@
     <string name="snooze_label">Snooze</string>
     <string name="snooze_duration_label">Snooze duration</string>
     <string name="snooze_duration_minutes_suffix"> min</string>
+    <string name="gradual_increase_label">Gradual Increase</string>
+    <string name="gradual_increase_duration_label">Increase Duration</string>
+    <string name="gradual_increase_duration_seconds_suffix"> sec</string>
     <string name="delete_button">Delete</string>
     <string name="cancel_button">Cancel</string>
     <string name="save_button">Save</string>

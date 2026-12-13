@@ -58,7 +58,7 @@ fun AlarmListScreen(
     alarmStore: AlarmStore,
     onToggleAlarm: (String, Boolean) -> Unit,
     onDeleteAlarm: (String) -> Unit,
-    onSaveAlarm: (String?, Int, Int, Boolean, Int, Set<Int>) -> Unit,
+    onSaveAlarm: (String?, Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {
     val context = LocalContext.current
@@ -92,10 +92,6 @@ fun AlarmListScreen(
             requestCode = -1,
             hour = Hour.require(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)),
             minute = Minute.require(Calendar.getInstance().get(Calendar.MINUTE)),
-            enabled = true,
-            snoozeEnabled = true,
-            snoozeDurationMinutes = StoredAlarm.DEFAULT_SNOOZE_MINUTES,
-            repeatDays = emptySet()
         )
     ) }
 
@@ -151,9 +147,9 @@ fun AlarmListScreen(
         }
     }
 
-    fun onSaveAlarmInline(hour: Int, minute: Int, snoozeEnabled: Boolean, snoozeDurationMinutes: Int, repeatDays: Set<Int>) {
+    fun onSaveAlarmInline(hour: Int, minute: Int, snoozeEnabled: Boolean, snoozeDurationMinutes: Int, repeatDays: Set<Int>, gradualIncreaseEnabled: Boolean, gradualIncreaseDurationSeconds: Int) {
         val alarmId = expandedAlarmId.value
-        onSaveAlarm(if (alarmId == "__new__") null else alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+        onSaveAlarm(if (alarmId == "__new__") null else alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
     }
 
     fun onCancelAlarmInline() {
@@ -176,8 +172,8 @@ fun AlarmListScreen(
         onTimeClick = { alarm -> onTimeClick(alarm) },
         onExpandClick = { alarm -> onExpandClick(alarm) },
         expandedAlarmId = expandedAlarmId,
-        onSaveAlarmInline = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
-            onSaveAlarmInline(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+        onSaveAlarmInline = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds ->
+            onSaveAlarmInline(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
         },
         onCancelAlarmInline = { onCancelAlarmInline() },
         isPermissionFlowRunning = isPermissionFlowRunning
@@ -195,13 +191,17 @@ fun AlarmListScreen(
                         val repeatDays = targetAlarm.repeatDays
                         val snoozeEnabled = targetAlarm.snoozeEnabled
                         val snoozeDurationMinutes = targetAlarm.snoozeDurationMinutes
+                        val gradualIncreaseEnabled = targetAlarm.gradualIncreaseEnabled
+                        val gradualIncreaseDurationSeconds = targetAlarm.gradualIncreaseDurationSeconds
                         onSaveAlarm(
                             if (targetAlarmId == "__new__") null else targetAlarmId,
                             hour,
                             minute,
                             snoozeEnabled,
                             snoozeDurationMinutes,
-                            repeatDays
+                            repeatDays,
+                            gradualIncreaseEnabled,
+                            gradualIncreaseDurationSeconds
                         )
                         if (targetAlarmId == "__new__") {
                             expandedAlarmId.value = null
@@ -253,7 +253,7 @@ fun AlarmListContent(
     onTimeClick: (StoredAlarm) -> Unit,
     onExpandClick: (StoredAlarm) -> Unit,
     expandedAlarmId: MutableState<String?>,
-    onSaveAlarmInline: (Int, Int, Boolean, Int, Set<Int>) -> Unit,
+    onSaveAlarmInline: (Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit,
     onCancelAlarmInline: () -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {

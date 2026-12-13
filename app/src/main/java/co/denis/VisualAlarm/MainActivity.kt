@@ -64,7 +64,9 @@ class MainActivity : ComponentActivity() {
                     alarmStore = alarmStore,
                     onToggleAlarm = { alarmId, enabled -> onToggleAlarm(alarmId, enabled) },
                     onDeleteAlarm = { alarmId -> onDeleteAlarm(alarmId) },
-                    onSaveAlarm = { alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays -> onSaveAlarm(alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays) },
+                    onSaveAlarm = { alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds ->
+                        onSaveAlarm(alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
+                    },
                     isPermissionFlowRunning = isPermissionFlowRunning
                 )
             }
@@ -287,7 +289,9 @@ class MainActivity : ComponentActivity() {
         minute: Int,
         snoozeEnabled: Boolean,
         snoozeDurationMinutes: Int,
-        repeatDays: Set<Int>
+        repeatDays: Set<Int>,
+        gradualIncreaseEnabled: Boolean,
+        gradualIncreaseDurationSeconds: Int
     ) {
         if (isPermissionFlowRunning.value) { return }
 
@@ -297,11 +301,15 @@ class MainActivity : ComponentActivity() {
             minute = Minute.require(minute),
             snoozeEnabled = snoozeEnabled,
             snoozeDurationMinutes = snoozeDurationMinutes,
-            repeatDays = repeatDays
+            repeatDays = repeatDays,
+            gradualIncreaseEnabled = gradualIncreaseEnabled,
+            gradualIncreaseDurationSeconds = gradualIncreaseDurationSeconds
         ) ?: alarmStore.create(hour, minute).copy(
             snoozeEnabled = snoozeEnabled,
             snoozeDurationMinutes = snoozeDurationMinutes,
-            repeatDays = repeatDays
+            repeatDays = repeatDays,
+            gradualIncreaseEnabled = gradualIncreaseEnabled,
+            gradualIncreaseDurationSeconds = gradualIncreaseDurationSeconds
         )
 
         alarmStore.save(updatedAlarm)

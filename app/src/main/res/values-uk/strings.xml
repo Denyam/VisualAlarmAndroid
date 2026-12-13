@@ -32,6 +32,9 @@
     <string name="snooze_label">Відкласти</string>
     <string name="snooze_duration_label">Тривалість відкладання</string>
     <string name="snooze_duration_minutes_suffix"> хв</string>
+    <string name="gradual_increase_label">Поступове збільшення</string>
+    <string name="gradual_increase_duration_label">Тривалість збільшення</string>
+    <string name="gradual_increase_duration_seconds_suffix"> сек</string>
     <string name="delete_button">Видалити</string>
     <string name="cancel_button">Скасувати</string>
     <string name="save_button">Зберегти</string>

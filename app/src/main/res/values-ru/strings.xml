@@ -32,6 +32,9 @@
     <string name="snooze_label">Отложить</string>
     <string name="snooze_duration_label">Длительность откладывания</string>
     <string name="snooze_duration_minutes_suffix"> мин</string>
+    <string name="gradual_increase_label">Постепенное увеличение</string>
+    <string name="gradual_increase_duration_label">Длительность увеличения</string>
+    <string name="gradual_increase_duration_seconds_suffix"> сек</string>
     <string name="delete_button">Удалить</string>
     <string name="cancel_button">Отмена</string>
     <string name="save_button">Сохранить</string>

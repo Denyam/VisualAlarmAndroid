@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.delay
+import co.denis.VisualAlarm.util.GradualIncreaseController
 
 class AlarmActivity : ComponentActivity() {
 
@@ -46,6 +47,10 @@ class AlarmActivity : ComponentActivity() {
             }
         }
     }
+
+    // Controls gradual brightness increase for bright frames
+    private var gradualIncreaseController: GradualIncreaseController? = null
+    private var brightFrameMaxBrightness = 1f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +65,10 @@ class AlarmActivity : ComponentActivity() {
         // Get alarm ID from intent
         val alarmId = intent.getStringExtra(NotificationHelper.EXTRA_ALARM_ID) ?: ""
 
+        // Load alarm to check gradual increase settings
+        val alarmStore = (applicationContext as AlarmApplication).alarmStore
+        val alarm = alarmStore.getAlarmById(alarmId)
+
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
 			setShowWhenLocked(true)
 		} else {
@@ -73,15 +82,26 @@ class AlarmActivity : ComponentActivity() {
 
         // Keep the screen on for the whole alarm so the strobe never times out.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Start at full brightness; the strobe loop pumps it from here.
-        setScreenBrightness(1f)
+        // Start at 10% brightness if gradual increase is enabled, else full brightness
+        val initialBrightness = if (alarm?.gradualIncreaseEnabled == true) 0.1f else 1f
+        brightFrameMaxBrightness = initialBrightness
+        setScreenBrightness(initialBrightness)
+
+        // Start gradual brightness ramp if enabled
+        if (alarm?.gradualIncreaseEnabled == true) {
+            gradualIncreaseController = GradualIncreaseController(alarm.gradualIncreaseDurationSeconds)
+            gradualIncreaseController?.start(
+                onProgress = { brightFrameMaxBrightness = it },
+                onComplete = { brightFrameMaxBrightness = 1f }
+            )
+        }
 
         setContent {
             VisualAlarmTheme {
                 RingingScreen(
                     alarmId = alarmId,
                     onBrightFrame = { bright ->
-                        setScreenBrightness(if (bright) 1f else DIM_SCREEN_BRIGHTNESS)
+                        setScreenBrightness(if (bright) brightFrameMaxBrightness else DIM_SCREEN_BRIGHTNESS)
                     },
                     onStop = {
                         stopAlarmService()
@@ -106,6 +126,9 @@ class AlarmActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Cancel gradual increase controller
+        gradualIncreaseController?.cancel()
+        gradualIncreaseController = null
         // Hand brightness control back to the system setting.
         setScreenBrightness(DEFAULT_SCREEN_BRIGHTNESS)
         try {
