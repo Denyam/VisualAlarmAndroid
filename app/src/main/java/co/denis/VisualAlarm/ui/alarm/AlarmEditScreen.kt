@@ -292,7 +292,7 @@ fun AlarmEditContent(
             (alarm?.snoozeDurationMinutes ?: StoredAlarm.DEFAULT_SNOOZE_MINUTES).toFloat()
         )
     }
-    var gradualIncreaseEnabled by rememberSaveable { mutableStateOf(alarm?.gradualIncreaseEnabled ?: false) }
+    var gradualIncreaseEnabled by rememberSaveable { mutableStateOf(alarm?.gradualIncreaseEnabled ?: true) }
     var gradualIncreaseDuration by remember {
         mutableStateOf(
             (alarm?.gradualIncreaseDurationSeconds ?: StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS).toFloat()

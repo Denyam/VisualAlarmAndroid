@@ -92,12 +92,6 @@ fun AlarmListScreen(
             requestCode = -1,
             hour = Hour.require(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)),
             minute = Minute.require(Calendar.getInstance().get(Calendar.MINUTE)),
-            enabled = true,
-            snoozeEnabled = true,
-            snoozeDurationMinutes = StoredAlarm.DEFAULT_SNOOZE_MINUTES,
-            repeatDays = emptySet(),
-            gradualIncreaseEnabled = false,
-            gradualIncreaseDurationSeconds = StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS
         )
     ) }
 
