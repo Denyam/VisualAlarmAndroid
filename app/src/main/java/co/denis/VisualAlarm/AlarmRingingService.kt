@@ -5,7 +5,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.Ringtone
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
@@ -15,6 +16,10 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import co.denis.VisualAlarm.AlarmPermissions
+import co.denis.VisualAlarm.util.GradualIncreaseController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 
 /**
  * Foreground service that handles the alarm ringing.
@@ -24,7 +29,8 @@ import co.denis.VisualAlarm.AlarmPermissions
  * the device is in Doze mode.
  *
  * The service posts an ongoing notification with a full-screen intent to
- * launch AlarmActivity, plays the default alarm ringtone, and flashes the
+ * launch AlarmActivity, plays the default alarm ringtone via MediaPlayer,
+ * optionally ramps volume/brightness gradually, and flashes the
  * camera torch (best-effort) in sync with the screen strobe.
  */
 class AlarmRingingService : Service() {
@@ -42,30 +48,37 @@ class AlarmRingingService : Service() {
          */
         const val ACTION_ALARM_STOPPED = "co.denis.VisualAlarm.action.ALARM_STOPPED"
 
+        private const val EXTRA_GRADUAL_INCREASE_ENABLED = "gradual_increase_enabled"
+        private const val EXTRA_GRADUAL_INCREASE_DURATION_SECONDS = "gradual_increase_duration_seconds"
+
         /** Creates an Intent to start the alarm ringing service. */
-        fun createStartIntent(context: Context, alarmId: String = "") = createIntent(
-            context = context,
-            alarmId = alarmId,
-            action = START_ACTION
-        )
-
-        /** Creates an Intent to trigger snooze from AlarmActivity. */
-        fun createSnoozeIntent(context: Context, alarmId: String) = createIntent(
-            context = context,
-            alarmId = alarmId,
-            action = SNOOZE_ACTION
-        )
-
-        private fun createIntent(context: Context, alarmId: String, action: String) = Intent(
+        fun createStartIntent(
+            context: Context,
+            alarmId: String = "",
+            gradualIncreaseEnabled: Boolean = false,
+            gradualIncreaseDurationSeconds: Int = 60
+        ) = Intent(
             context,
             AlarmRingingService::class.java
         ).apply {
-            this.action = action
+            action = START_ACTION
+            putExtra(NotificationHelper.EXTRA_ALARM_ID, alarmId)
+            putExtra(EXTRA_GRADUAL_INCREASE_ENABLED, gradualIncreaseEnabled)
+            putExtra(EXTRA_GRADUAL_INCREASE_DURATION_SECONDS, gradualIncreaseDurationSeconds)
+        }
+
+        /** Creates an Intent to trigger snooze from AlarmActivity. */
+        fun createSnoozeIntent(context: Context, alarmId: String) = Intent(
+            context,
+            AlarmRingingService::class.java
+        ).apply {
+            action = SNOOZE_ACTION
             putExtra(NotificationHelper.EXTRA_ALARM_ID, alarmId)
         }
     }
 
-    private var ringtone: Ringtone? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var gradualIncreaseController: GradualIncreaseController? = null
     private var torchFlasher: TorchFlasher? = null
     private var safetyTimeoutRunnable: Runnable? = null
     private var currentAlarmId: String = ""
@@ -79,6 +92,8 @@ class AlarmRingingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         currentAlarmId = intent?.getStringExtra(NotificationHelper.EXTRA_ALARM_ID) ?: ""
+        val gradualIncreaseEnabled = intent?.getBooleanExtra(EXTRA_GRADUAL_INCREASE_ENABLED, false) ?: false
+        val gradualIncreaseDurationSeconds = intent?.getIntExtra(EXTRA_GRADUAL_INCREASE_DURATION_SECONDS, 60) ?: 60
         val action = intent?.action ?: START_ACTION
 
         when (action) {
@@ -109,8 +124,8 @@ class AlarmRingingService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        // Start ringtone
-        startRingtone()
+        // Start ringtone via MediaPlayer (supports per-instance volume for gradual increase)
+        startRingtone(gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
 
         // Start torch flashing (best-effort; the alarm rings regardless)
         startTorch()
@@ -227,20 +242,42 @@ class AlarmRingingService : Service() {
             .build()
     }
 
-    private fun startRingtone() {
+    private fun startRingtone(gradualIncreaseEnabled: Boolean, gradualIncreaseDurationSeconds: Int) {
         stopRingtone()
         try {
-            val notification = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ringtone = RingtoneManager.getRingtone(this, notification)
-            ringtone?.play()
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+                setDataSource(this@AlarmRingingService, uri)
+                setLooping(true)
+                setOnPreparedListener {
+                    it.start()
+                    if (gradualIncreaseEnabled) {
+                        gradualIncreaseController = GradualIncreaseController(gradualIncreaseDurationSeconds)
+                        gradualIncreaseController?.start(
+                            onProgress = { volume -> mediaPlayer?.setVolume(volume, volume) },
+                            onComplete = { mediaPlayer?.setVolume(1f, 1f) }
+                        )
+                    } else {
+                        it.setVolume(1f, 1f)
+                    }
+                }
+                prepareAsync()
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     private fun stopRingtone() {
-        ringtone?.stop()
-        ringtone = null
+        gradualIncreaseController?.cancel()
+        gradualIncreaseController = null
+        mediaPlayer?.stop()
+        mediaPlayer?.release()
+        mediaPlayer = null
     }
 
     private fun startTorch() {

@@ -55,10 +55,10 @@ class AlarmReceiver : BroadcastReceiver() {
      */
     private fun startAlarmServiceAndClear(context: Context, broadcastIntent: Intent) {
         val alarmId = broadcastIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_ID)
-        startAlarmService(context, alarmId ?: "")
         if (alarmId != null) {
             val store = (context.applicationContext as AlarmApplication).alarmStore
             store.getAlarmById(alarmId)?.let { alarm ->
+                startAlarmService(context, alarm)
                 if (alarm.repeatDays.isEmpty()) {
                     // One-time alarm: disable after firing
                     store.save(alarm.copy(enabled = false))
@@ -66,7 +66,12 @@ class AlarmReceiver : BroadcastReceiver() {
                     // Repeating alarm: schedule next occurrence
                     AlarmScheduler(context).schedule(alarm)
                 }
+            } ?: run {
+                // Alarm not found in store, start service with minimal info
+                startAlarmService(context, alarmId)
             }
+        } else {
+            startAlarmService(context, "")
         }
     }
 
@@ -77,7 +82,12 @@ class AlarmReceiver : BroadcastReceiver() {
     private fun startSnoozeService(context: Context, broadcastIntent: Intent) {
         val alarmId = broadcastIntent.getStringExtra(NotificationHelper.EXTRA_ALARM_ID)
         if (alarmId != null) {
-            startAlarmService(context, alarmId)
+            val store = (context.applicationContext as AlarmApplication).alarmStore
+            store.getAlarmById(alarmId)?.let { alarm ->
+                startAlarmService(context, alarm)
+            } ?: run {
+                startAlarmService(context, alarmId)
+            }
         }
     }
 
@@ -92,6 +102,16 @@ class AlarmReceiver : BroadcastReceiver() {
 
     private fun startAlarmService(context: Context, alarmId: String) {
         val intent = AlarmRingingService.createStartIntent(context, alarmId)
+        ContextCompat.startForegroundService(context, intent)
+    }
+
+    private fun startAlarmService(context: Context, alarm: StoredAlarm) {
+        val intent = AlarmRingingService.createStartIntent(
+            context = context,
+            alarmId = alarm.id,
+            gradualIncreaseEnabled = alarm.gradualIncreaseEnabled,
+            gradualIncreaseDurationSeconds = alarm.gradualIncreaseDurationSeconds
+        )
         ContextCompat.startForegroundService(context, intent)
     }
 

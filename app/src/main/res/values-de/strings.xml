@@ -32,6 +32,9 @@
     <string name="snooze_label">Schlummern</string>
     <string name="snooze_duration_label">Schlummerdauer</string>
     <string name="snooze_duration_minutes_suffix"> Min</string>
+    <string name="gradual_increase_label">Schrittweise Erhöhung</string>
+    <string name="gradual_increase_duration_label">Erhöhungsdauer</string>
+    <string name="gradual_increase_duration_seconds_suffix"> Sek</string>
     <string name="delete_button">Löschen</string>
     <string name="cancel_button">Abbrechen</string>
     <string name="save_button">Speichern</string>

@@ -41,7 +41,7 @@ fun AlarmItem(
     onExpandClick: () -> Unit,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
-    onSave: ((Int, Int, Boolean, Int, Set<Int>) -> Unit)? = null,
+    onSave: ((Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
@@ -119,8 +119,8 @@ fun AlarmItem(
             Spacer(modifier = Modifier.height(8.dp))
             AlarmEditContent(
                 alarm = alarm,
-                onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays ->
-                    onSave?.invoke(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays)
+                onSave = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds ->
+                    onSave?.invoke(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
                 },
                 onCancel = {
                     onCancel?.invoke()
