@@ -48,23 +48,13 @@ class AlarmRingingService : Service() {
          */
         const val ACTION_ALARM_STOPPED = "co.denis.VisualAlarm.action.ALARM_STOPPED"
 
-        private const val EXTRA_GRADUAL_INCREASE_ENABLED = "gradual_increase_enabled"
-        private const val EXTRA_GRADUAL_INCREASE_DURATION_SECONDS = "gradual_increase_duration_seconds"
-
         /** Creates an Intent to start the alarm ringing service. */
-        fun createStartIntent(
-            context: Context,
-            alarmId: String = "",
-            gradualIncreaseEnabled: Boolean = false,
-            gradualIncreaseDurationSeconds: Int = 60
-        ) = Intent(
+        fun createStartIntent(context: Context, alarmId: String = "") = Intent(
             context,
             AlarmRingingService::class.java
         ).apply {
             action = START_ACTION
             putExtra(NotificationHelper.EXTRA_ALARM_ID, alarmId)
-            putExtra(EXTRA_GRADUAL_INCREASE_ENABLED, gradualIncreaseEnabled)
-            putExtra(EXTRA_GRADUAL_INCREASE_DURATION_SECONDS, gradualIncreaseDurationSeconds)
         }
 
         /** Creates an Intent to trigger snooze from AlarmActivity. */
@@ -92,13 +82,17 @@ class AlarmRingingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         currentAlarmId = intent?.getStringExtra(NotificationHelper.EXTRA_ALARM_ID) ?: ""
-        val gradualIncreaseEnabled = intent?.getBooleanExtra(EXTRA_GRADUAL_INCREASE_ENABLED, false) ?: false
-        val gradualIncreaseDurationSeconds = intent?.getIntExtra(EXTRA_GRADUAL_INCREASE_DURATION_SECONDS, 60) ?: 60
         val action = intent?.action ?: START_ACTION
+
+        // Load alarm from store once
+        val store = (applicationContext as AlarmApplication).alarmStore
+        val alarm = store.getAlarmById(currentAlarmId)
+        val gradualIncreaseEnabled = alarm?.gradualIncreaseEnabled ?: false
+        val gradualIncreaseDurationSeconds = alarm?.gradualIncreaseDurationSeconds ?: StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS
 
         when (action) {
             SNOOZE_ACTION -> {
-                handleSnoozeAction(currentAlarmId)
+                handleSnoozeAction(alarm)
                 return START_NOT_STICKY
             }
             else -> { /* START_ACTION or legacy */ }
@@ -135,7 +129,7 @@ class AlarmRingingService : Service() {
         }
 
         // Safety timeout: auto-stop after 5 minutes, with snooze logic
-        safetyTimeoutRunnable = Runnable { handleSafetyTimeout(currentAlarmId) }
+        safetyTimeoutRunnable = Runnable { handleSafetyTimeout(alarm) }
         safetyTimeoutRunnable?.let {
             handler.postDelayed(it, SAFETY_TIMEOUT_MS)
         }
@@ -143,31 +137,28 @@ class AlarmRingingService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun handleSnoozeAction(alarmId: String) {
-        if (alarmId.isBlank()) return
-        val store = (applicationContext as AlarmApplication).alarmStore
-        store.getAlarmById(alarmId)?.let { alarm ->
-            if (alarm.snoozeEnabled) {
-                val success = AlarmScheduler(this).scheduleSnooze(alarm)
-                if (success) {
-                    stopSelf()
-                }
-            } else {
-                stopSelf()
-            }
-        }
-    }
-
-    private fun handleSafetyTimeout(alarmId: String) {
-        if (alarmId.isBlank()) {
+    private fun handleSnoozeAction(alarm: StoredAlarm?) {
+        if (alarm == null) {
             stopSelf()
             return
         }
-        val store = (applicationContext as AlarmApplication).alarmStore
-        store.getAlarmById(alarmId)?.let { alarm ->
-            if (alarm.snoozeEnabled) {
-                val success = AlarmScheduler(this).scheduleSnooze(alarm)
+        if (alarm.snoozeEnabled) {
+            val success = AlarmScheduler(this).scheduleSnooze(alarm)
+            if (success) {
+                stopSelf()
             }
+        } else {
+            stopSelf()
+        }
+    }
+
+    private fun handleSafetyTimeout(alarm: StoredAlarm?) {
+        if (alarm == null) {
+            stopSelf()
+            return
+        }
+        if (alarm.snoozeEnabled) {
+            AlarmScheduler(this).scheduleSnooze(alarm)
         }
 
         stopSelf()

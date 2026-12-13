@@ -108,9 +108,7 @@ class AlarmReceiver : BroadcastReceiver() {
     private fun startAlarmService(context: Context, alarm: StoredAlarm) {
         val intent = AlarmRingingService.createStartIntent(
             context = context,
-            alarmId = alarm.id,
-            gradualIncreaseEnabled = alarm.gradualIncreaseEnabled,
-            gradualIncreaseDurationSeconds = alarm.gradualIncreaseDurationSeconds
+            alarmId = alarm.id
         )
         ContextCompat.startForegroundService(context, intent)
     }
