@@ -7,10 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
-/**
- * Drives a linear 10%→100% ramp over a configured duration with fixed 5s step intervals.
- * Caller provides the [onProgress] callback (0.1f to 1.0f) and optional [onComplete] callback.
- */
 class GradualIncreaseController(private val durationSeconds: Int) {
 
     companion object {
@@ -24,7 +20,6 @@ class GradualIncreaseController(private val durationSeconds: Int) {
     private val actualStepDelayMs = durationMs / steps
     private var job: Job? = null
 
-    /** Starts the ramp. [onProgress] called with values from 0.1f to 1.0f every ~5s. */
     fun start(onProgress: (Float) -> Unit, onComplete: () -> Unit = {}) {
         cancel()
         // Immediate initial value
