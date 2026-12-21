@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import co.denis.VisualAlarm.R
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.Hour
@@ -316,18 +317,13 @@ fun AlarmEditContent(
         )
     }
 
-    var autoSaveInitialized by remember { mutableStateOf(false) }
-
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(Unit) {
         snapshotFlow { sliderPosition to gradualIncreaseDuration }
             .debounce(300)
             .distinctUntilChanged()
+            .drop(1)
             .collect {
-                if (!autoSaveInitialized) {
-                    autoSaveInitialized = true
-                    return@collect
-                }
                 autoSave()
             }
     }
