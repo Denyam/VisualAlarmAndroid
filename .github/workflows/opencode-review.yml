@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Fetch top commit of target branch
+        run: git fetch --depth=1 origin ${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}
       - name: OpenCode Code Review
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -33,5 +35,5 @@ jobs:
             - Do not report a finding if it wasn't introduced by this PR
         run: |
           curl -fsSL https://opencode.ai/v2/install | bash
-          . ~/.bashrc
-          opencode run --model "$model" "$prompt"
+          
+          ~/.opencode/bin/opencode run --model "$model" "$prompt"
