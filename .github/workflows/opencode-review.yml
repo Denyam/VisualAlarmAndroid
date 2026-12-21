@@ -16,12 +16,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: anomalyco/opencode/github@latest
+      - name: OpenCode Code Review
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }} 
-        with:
           model: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
           prompt: |
             Review this pull request:
@@ -32,3 +31,7 @@ jobs:
             - Check for code quality issues and major bugs
             - Suggest improvements
             - Do not report a finding if it wasn't introduced by this PR
+        run: |
+          curl -fsSL https://opencode.ai/v2/install | bash
+
+          opencode run --model "$model" "$prompt"
