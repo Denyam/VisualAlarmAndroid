@@ -95,12 +95,12 @@ fun AlarmListScreen(
         )
     ) }
 
-    // Build the list of alarms to display, with the new alarm entry at the top when adding
     val displayAlarms = remember(persisted, expandedAlarmId.value, newAlarmEntry.value) {
+        val alarms = persisted.sortedBy { it.hour.value * 60 + it.minute.value }
         if (expandedAlarmId.value == "__new__") {
-            listOf(newAlarmEntry.value) + persisted
+            listOf(newAlarmEntry.value) + alarms
         } else {
-            persisted
+            alarms
         }
     }
 

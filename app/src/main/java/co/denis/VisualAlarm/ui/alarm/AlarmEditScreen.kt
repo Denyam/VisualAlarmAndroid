@@ -45,7 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import android.content.res.Configuration
 import co.denis.VisualAlarm.ui.theme.VisualAlarmTheme
 
-internal data class DayItem(
+private data class DayItem(
     val dayOfWeek: Int,
     val longNameRes: Int,
     val shortNameRes: Int
@@ -61,7 +61,7 @@ private val dayMap = mapOf(
     Calendar.SATURDAY to DayItem(Calendar.SATURDAY, R.string.day_sat_long, R.string.day_sat_short)
 )
 
-internal fun getOrderedWeekDays(context: android.content.Context): List<DayItem> {
+private fun getOrderedWeekDays(context: android.content.Context): List<DayItem> {
     val locale = if (context.resources.configuration.locales.size() > 0) context.resources.configuration.locales[0] else java.util.Locale.getDefault()
     val calendar = Calendar.getInstance(locale)
     val firstDayOfWeek = calendar.firstDayOfWeek
@@ -303,6 +303,8 @@ fun AlarmEditContent(
 
     // Auto-save helper: calls onSave with current values
     fun autoSave() {
+		if (isNewAlarm) return
+
         onSave(
             initialHour,
             initialMinute,
@@ -314,21 +316,20 @@ fun AlarmEditContent(
         )
     }
 
-    // Debounced auto-save for slider/text field changes
-    // Only saves after user stops interacting for 300ms
+    var autoSaveInitialized by remember { mutableStateOf(false) }
+
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    LaunchedEffect(sliderPosition) {
-        snapshotFlow { sliderPosition }
+    LaunchedEffect(Unit) {
+        snapshotFlow { sliderPosition to gradualIncreaseDuration }
             .debounce(300)
             .distinctUntilChanged()
-            .collect { autoSave() }
-    }
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
-    LaunchedEffect(gradualIncreaseDuration) {
-        snapshotFlow { gradualIncreaseDuration }
-            .debounce(300)
-            .distinctUntilChanged()
-            .collect { autoSave() }
+            .collect {
+                if (!autoSaveInitialized) {
+                    autoSaveInitialized = true
+                    return@collect
+                }
+                autoSave()
+            }
     }
 
     Column(
