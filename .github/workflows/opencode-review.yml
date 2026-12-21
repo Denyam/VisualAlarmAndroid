@@ -15,8 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 2
           persist-credentials: false
+      - name: Fetch top commit of target branch
+        run: git fetch --depth=1 origin ${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}
       - name: OpenCode Code Review
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
