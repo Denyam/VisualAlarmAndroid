@@ -33,5 +33,5 @@ jobs:
             - Do not report a finding if it wasn't introduced by this PR
         run: |
           curl -fsSL https://opencode.ai/v2/install | bash
-          . ~/.bashrc
-          opencode run --model "$model" "$prompt"
+          
+          .opencode/bin/opencode run --model "$model" "$prompt"
