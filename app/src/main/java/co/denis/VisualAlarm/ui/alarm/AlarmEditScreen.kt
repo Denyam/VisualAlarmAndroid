@@ -79,10 +79,6 @@ private fun getOrderedWeekDays(context: android.content.Context): List<DayItem> 
     return days
 }
 
-/**
- * Parses a hex colour string (e.g. "#FFFFFF") into a Compose Color.
- * Returns Color.White if parsing fails.
- */
 private fun colorFromHex(hex: String): androidx.compose.ui.graphics.Color {
     return try {
         val colorInt = android.graphics.Color.parseColor(hex)
@@ -95,14 +91,13 @@ private fun colorFromHex(hex: String): androidx.compose.ui.graphics.Color {
     }
 }
 
-/**
- * Returns true if the hex colour is light (perceived brightness > 0.5).
- */
 private fun isLightColor(hex: String): Boolean {
     val color = colorFromHex(hex)
     // Relative luminance formula per ITU-R BT.709
+    // Threshold of ~0.179 provides optimal contrast ratio between black and white text
+    // (chosen per W3C contrast guidelines: colors above this get black text, below get white)
     val luminance = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue
-    return luminance > 0.5f
+    return luminance > 0.179f
 }
 
 /**
@@ -175,7 +170,7 @@ private fun AlarmEditFieldsContent(
                 .padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(text = stringResource(R.string.repeat_label), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(R.string.repeat_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,7 +187,7 @@ private fun AlarmEditFieldsContent(
                                 onRepeatDaysChange(repeatDays + dayItem.dayOfWeek)
                             }
                         },
-                        label = { Text(text = stringResource(dayItem.shortNameRes), style = MaterialTheme.typography.labelLarge) },
+                        label = { Text(text = stringResource(dayItem.shortNameRes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface) },
                         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -210,7 +205,7 @@ private fun AlarmEditFieldsContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.snooze_label), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(R.string.snooze_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Switch(
                 checked = snoozeEnabled,
                 onCheckedChange = onSnoozeEnabledChange
@@ -225,7 +220,7 @@ private fun AlarmEditFieldsContent(
                     .padding(horizontal = horizontalPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = stringResource(R.string.snooze_duration_label), style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.snooze_duration_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -250,7 +245,7 @@ private fun AlarmEditFieldsContent(
                         modifier = Modifier.width(60.dp),
                         singleLine = true
                     )
-                    Text(text = stringResource(R.string.snooze_duration_minutes_suffix), style = MaterialTheme.typography.bodyMedium)
+                    Text(text = stringResource(R.string.snooze_duration_minutes_suffix), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -263,7 +258,7 @@ private fun AlarmEditFieldsContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.gradual_increase_label), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(R.string.gradual_increase_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Switch(
                 checked = gradualIncreaseEnabled,
                 onCheckedChange = onGradualIncreaseEnabledChange
@@ -278,7 +273,7 @@ private fun AlarmEditFieldsContent(
                     .padding(horizontal = horizontalPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = stringResource(R.string.gradual_increase_duration_label), style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.gradual_increase_duration_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -303,7 +298,7 @@ private fun AlarmEditFieldsContent(
                         modifier = Modifier.width(60.dp),
                         singleLine = true
                     )
-                    Text(text = stringResource(R.string.gradual_increase_duration_seconds_suffix), style = MaterialTheme.typography.bodyMedium)
+                    Text(text = stringResource(R.string.gradual_increase_duration_seconds_suffix), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -317,7 +312,8 @@ private fun AlarmEditFieldsContent(
         ) {
             Text(
                 text = stringResource(R.string.blinking_screen_colors_label),
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
