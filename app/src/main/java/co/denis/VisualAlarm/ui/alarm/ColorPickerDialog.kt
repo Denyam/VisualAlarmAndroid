@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import co.denis.VisualAlarm.R
+import co.denis.VisualAlarm.util.toHexString
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -156,14 +157,4 @@ fun ColorPickerDialog(
             }
         }
     }
-}
-
-/**
- * Helper to convert a Compose Color to a hex string like "#RRGGBB".
- */
-private fun toHexString(color: androidx.compose.ui.graphics.Color): String {
-    val red = (color.red * 255).toInt()
-    val green = (color.green * 255).toInt()
-    val blue = (color.blue * 255).toInt()
-    return String.format("#%02X%02X%02X", red, green, blue)
 }

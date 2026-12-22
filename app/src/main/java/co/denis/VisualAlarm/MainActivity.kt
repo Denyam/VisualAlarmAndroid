@@ -289,7 +289,6 @@ class MainActivity : ComponentActivity() {
         val updatedAlarm = if (alarm.id == "__new__") {
             // New alarm
             alarmStore.create(alarm.hour.value, alarm.minute.value).copy(
-                id = alarm.id,
                 snoozeEnabled = alarm.snoozeEnabled,
                 snoozeDurationMinutes = alarm.snoozeDurationMinutes,
                 repeatDays = alarm.repeatDays,

@@ -35,22 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.delay
 import co.denis.VisualAlarm.util.GradualIncreaseController
-
-/**
- * Parses a hex colour string (e.g. "#FFFFFF") into a Compose Color.
- * Returns Color.White if parsing fails.
- */
-private fun colorFromHex(hex: String): Color {
-    return try {
-        val colorInt = android.graphics.Color.parseColor(hex)
-        val red = ((colorInt shr 16) and 0xFF).toFloat() / 255f
-        val green = ((colorInt shr 8) and 0xFF).toFloat() / 255f
-        val blue = (colorInt and 0xFF).toFloat() / 255f
-        Color(red, green, blue, 1f)
-    } catch (_: Exception) {
-        Color.White
-    }
-}
+import co.denis.VisualAlarm.util.colorFromHex
 
 class AlarmActivity : ComponentActivity() {
 

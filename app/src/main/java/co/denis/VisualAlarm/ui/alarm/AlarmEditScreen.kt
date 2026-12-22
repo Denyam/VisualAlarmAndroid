@@ -39,6 +39,7 @@ import co.denis.VisualAlarm.R
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.Hour
 import co.denis.VisualAlarm.Minute
+import co.denis.VisualAlarm.util.colorFromHex
 import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
@@ -73,18 +74,6 @@ private fun getOrderedWeekDays(context: android.content.Context): List<DayItem> 
         dayMap[dayOfWeek]?.let { days.add(it) }
     }
     return days
-}
-
-private fun colorFromHex(hex: String): androidx.compose.ui.graphics.Color {
-    return try {
-        val colorInt = android.graphics.Color.parseColor(hex)
-        val red = ((colorInt shr 16) and 0xFF).toFloat() / 255f
-        val green = ((colorInt shr 8) and 0xFF).toFloat() / 255f
-        val blue = (colorInt and 0xFF).toFloat() / 255f
-        androidx.compose.ui.graphics.Color(red, green, blue, 1f)
-    } catch (_: Exception) {
-        Color.White
-    }
 }
 
 private fun isLightColor(hex: String): Boolean {
