@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -19,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -327,21 +323,11 @@ private fun AlarmEditFieldsContent(
                         contentColor = if (isLightColor(brightColor)) Color.Black else Color.White
                     )
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.blinking_screen_colors_bright),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .background(colorFromHex(brightColor))
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.blinking_screen_colors_bright),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
                 }
                 Button(
                     onClick = { showDimColorDialog = true },
@@ -351,21 +337,11 @@ private fun AlarmEditFieldsContent(
                         contentColor = if (isLightColor(dimColor)) Color.Black else Color.White
                     )
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.blinking_screen_colors_dim),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .background(colorFromHex(dimColor))
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.blinking_screen_colors_dim),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
                 }
             }
         }
