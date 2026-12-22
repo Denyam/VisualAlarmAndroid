@@ -279,10 +279,6 @@ class MainActivity : ComponentActivity() {
         onAlarmUpdate(alarmId, newEnabled = enabled)
     }
 
-    /**
-     * Saves an alarm (creates new or updates existing) and runs permission flow if enabling.
-     * alarmId is null for new alarms.
-     */
     private fun onSaveAlarm(alarm: StoredAlarm) {
         if (isPermissionFlowRunning.value) { return }
 
