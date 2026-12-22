@@ -58,7 +58,7 @@ fun AlarmListScreen(
     alarmStore: AlarmStore,
     onToggleAlarm: (String, Boolean) -> Unit,
     onDeleteAlarm: (String) -> Unit,
-    onSaveAlarm: (String?, Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit,
+    onSaveAlarm: (StoredAlarm) -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {
     val context = LocalContext.current
@@ -147,11 +147,6 @@ fun AlarmListScreen(
         }
     }
 
-    fun onSaveAlarmInline(hour: Int, minute: Int, snoozeEnabled: Boolean, snoozeDurationMinutes: Int, repeatDays: Set<Int>, gradualIncreaseEnabled: Boolean, gradualIncreaseDurationSeconds: Int) {
-        val alarmId = expandedAlarmId.value
-        onSaveAlarm(if (alarmId == "__new__") null else alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
-    }
-
     fun onCancelAlarmInline() {
         expandedAlarmId.value = null
     }
@@ -172,9 +167,7 @@ fun AlarmListScreen(
         onTimeClick = { alarm -> onTimeClick(alarm) },
         onExpandClick = { alarm -> onExpandClick(alarm) },
         expandedAlarmId = expandedAlarmId,
-        onSaveAlarmInline = { hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds ->
-            onSaveAlarmInline(hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
-        },
+        onSaveAlarm = { alarm -> onSaveAlarm(alarm) },
         onCancelAlarmInline = { onCancelAlarmInline() },
         isPermissionFlowRunning = isPermissionFlowRunning
     )
@@ -188,21 +181,11 @@ fun AlarmListScreen(
                 if (targetAlarmId != null) {
                     val targetAlarm = displayAlarms.find { it.id == targetAlarmId }
                     if (targetAlarm != null) {
-                        val repeatDays = targetAlarm.repeatDays
-                        val snoozeEnabled = targetAlarm.snoozeEnabled
-                        val snoozeDurationMinutes = targetAlarm.snoozeDurationMinutes
-                        val gradualIncreaseEnabled = targetAlarm.gradualIncreaseEnabled
-                        val gradualIncreaseDurationSeconds = targetAlarm.gradualIncreaseDurationSeconds
-                        onSaveAlarm(
-                            if (targetAlarmId == "__new__") null else targetAlarmId,
-                            hour,
-                            minute,
-                            snoozeEnabled,
-                            snoozeDurationMinutes,
-                            repeatDays,
-                            gradualIncreaseEnabled,
-                            gradualIncreaseDurationSeconds
+                        val alarmToSave = targetAlarm.copy(
+                            hour = Hour.require(hour),
+                            minute = Minute.require(minute)
                         )
+                        onSaveAlarm(alarmToSave)
                         if (targetAlarmId == "__new__") {
                             expandedAlarmId.value = null
                         }
@@ -253,7 +236,7 @@ fun AlarmListContent(
     onTimeClick: (StoredAlarm) -> Unit,
     onExpandClick: (StoredAlarm) -> Unit,
     expandedAlarmId: MutableState<String?>,
-    onSaveAlarmInline: (Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit,
+    onSaveAlarm: (StoredAlarm) -> Unit,
     onCancelAlarmInline: () -> Unit,
     isPermissionFlowRunning: MutableState<Boolean>
 ) {
@@ -300,7 +283,7 @@ fun AlarmListContent(
                             onExpandClick = { onExpandClick(alarm) },
                             modifier = Modifier.animateItem(),
                             expanded = isExpanded,
-                            onSave = if (isExpanded) onSaveAlarmInline else null,
+                            onSave = if (isExpanded) { alarm -> onSaveAlarm(alarm) } else null,
                             onCancel = if (isExpanded) onCancelAlarmInline else null,
                             enabled = !isPermissionFlowRunning.value
                         )

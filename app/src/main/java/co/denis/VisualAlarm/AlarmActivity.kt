@@ -36,6 +36,22 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.delay
 import co.denis.VisualAlarm.util.GradualIncreaseController
 
+/**
+ * Parses a hex colour string (e.g. "#FFFFFF") into a Compose Color.
+ * Returns Color.White if parsing fails.
+ */
+private fun colorFromHex(hex: String): Color {
+    return try {
+        val colorInt = android.graphics.Color.parseColor(hex)
+        val red = ((colorInt shr 16) and 0xFF).toFloat() / 255f
+        val green = ((colorInt shr 8) and 0xFF).toFloat() / 255f
+        val blue = (colorInt and 0xFF).toFloat() / 255f
+        Color(red, green, blue, 1f)
+    } catch (_: Exception) {
+        Color.White
+    }
+}
+
 class AlarmActivity : ComponentActivity() {
 
     // Fired when the ringing service fully stops (STOP tap, safety timeout, ...):
@@ -96,10 +112,15 @@ class AlarmActivity : ComponentActivity() {
             )
         }
 
+        val brightColor = colorFromHex(alarm?.brightColor ?: "#FFFFFF")
+        val dimColor = colorFromHex(alarm?.dimColor ?: "#000000")
+
         setContent {
             VisualAlarmTheme {
                 RingingScreen(
                     alarmId = alarmId,
+                    brightColor = brightColor,
+                    dimColor = dimColor,
                     onBrightFrame = { bright ->
                         setScreenBrightness(if (bright) brightFrameMaxBrightness else DIM_SCREEN_BRIGHTNESS)
                     },
@@ -176,6 +197,8 @@ class AlarmActivity : ComponentActivity() {
 @Composable
 fun RingingScreen(
     alarmId: String,
+    brightColor: Color = Color.White,
+    dimColor: Color = Color.Black,
     onBrightFrame: (Boolean) -> Unit,
     onStop: () -> Unit,
     onSnooze: () -> Unit
@@ -191,8 +214,8 @@ fun RingingScreen(
         }
     }
 
-    val background = if (brightFrame) Color.White else Color.Black
-    val contentColor = if (brightFrame) Color.Black else Color.White
+    val background = if (brightFrame) brightColor else dimColor
+    val contentColor = if (brightFrame) dimColor else brightColor
 
     Column(
         modifier = Modifier

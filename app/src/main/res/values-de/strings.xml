@@ -73,4 +73,11 @@
     <!-- Notification Channel -->
     <string name="alarm_notification_channel_name">Wecker-Benachrichtigungen</string>
     <string name="alarm_notification_channel_description">Kanal für Wecker-Benachrichtigungen</string>
+
+    <!-- Blinking screen colours -->
+    <string name="blinking_screen_colors_label">Blinkfarben des Bildschirms</string>
+    <string name="blinking_screen_colors_bright">Helle Farbe</string>
+    <string name="blinking_screen_colors_dim">Dunkle Farbe</string>
+    <string name="blinking_screen_colors_dialog_title">Farbe wählen</string>
+    <string name="blinking_screen_colors_reset">Auf Standard zurücksetzen</string>
 </resources>

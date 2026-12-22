@@ -48,7 +48,9 @@ data class StoredAlarm(
     val snoozeDurationMinutes: Int = DEFAULT_SNOOZE_MINUTES,
     val repeatDays: Set<Int> = emptySet(),
     val gradualIncreaseEnabled: Boolean = true,
-    val gradualIncreaseDurationSeconds: Int = DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS
+    val gradualIncreaseDurationSeconds: Int = DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS,
+    val brightColor: String = "#FFFFFF",
+    val dimColor: String = "#000000"
 ) {
     companion object {
         const val DEFAULT_SNOOZE_MINUTES = 9
@@ -149,7 +151,9 @@ class AlarmStore(private val context: Context) {
             snoozeEnabled = true,
             repeatDays = emptySet(),
             gradualIncreaseEnabled = true,
-            gradualIncreaseDurationSeconds = StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS
+            gradualIncreaseDurationSeconds = StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS,
+            brightColor = "#FFFFFF",
+            dimColor = "#000000"
         )
     )
 
@@ -247,20 +251,24 @@ class AlarmStore(private val context: Context) {
                         "gradualIncreaseDurationSeconds",
                         StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS
                     )
+                    val brightColor = obj.optString("brightColor", "#FFFFFF")
+                    val dimColor = obj.optString("dimColor", "#000000")
 
                     if (requestCode == 0) {
                         // Migration: old alarm without requestCode, assign new one
                         alarms.add(StoredAlarm(
                             id, nextRequestCode, hour, minute, enabled,
                             snoozeEnabled, snoozeDurationMinutes, repeatDays,
-                            gradualIncreaseEnabled, gradualIncreaseDurationSeconds
+                            gradualIncreaseEnabled, gradualIncreaseDurationSeconds,
+                            brightColor, dimColor
                         ))
                         nextRequestCode++
                     } else {
                         alarms.add(StoredAlarm(
                             id, requestCode, hour, minute, enabled,
                             snoozeEnabled, snoozeDurationMinutes, repeatDays,
-                            gradualIncreaseEnabled, gradualIncreaseDurationSeconds
+                            gradualIncreaseEnabled, gradualIncreaseDurationSeconds,
+                            brightColor, dimColor
                         ))
                         maxRequestCode = max(maxRequestCode, requestCode)
                     }
@@ -292,6 +300,8 @@ class AlarmStore(private val context: Context) {
                 put("repeatDays", JSONArray(alarm.repeatDays.toList()))
                 put("gradualIncreaseEnabled", alarm.gradualIncreaseEnabled)
                 put("gradualIncreaseDurationSeconds", alarm.gradualIncreaseDurationSeconds)
+                put("brightColor", alarm.brightColor)
+                put("dimColor", alarm.dimColor)
             }
             array.put(obj)
         }

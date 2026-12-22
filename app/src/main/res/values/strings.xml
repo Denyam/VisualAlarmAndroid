@@ -73,4 +73,11 @@
     <!-- Notification Channel -->
     <string name="alarm_notification_channel_name">Alarm Notifications</string>
     <string name="alarm_notification_channel_description">Channel for Alarm notifications</string>
+
+    <!-- Blinking screen colours -->
+    <string name="blinking_screen_colors_label">Blinking screen colours</string>
+    <string name="blinking_screen_colors_bright">Bright colour</string>
+    <string name="blinking_screen_colors_dim">Dim colour</string>
+    <string name="blinking_screen_colors_dialog_title">Choose colour</string>
+    <string name="blinking_screen_colors_reset">Reset to default</string>
 </resources>
