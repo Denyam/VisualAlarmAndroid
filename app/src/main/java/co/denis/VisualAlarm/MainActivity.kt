@@ -64,8 +64,8 @@ class MainActivity : ComponentActivity() {
                     alarmStore = alarmStore,
                     onToggleAlarm = { alarmId, enabled -> onToggleAlarm(alarmId, enabled) },
                     onDeleteAlarm = { alarmId -> onDeleteAlarm(alarmId) },
-                    onSaveAlarm = { alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds ->
-                        onSaveAlarm(alarmId, hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
+                    onSaveAlarm = { alarm ->
+                        onSaveAlarm(alarm)
                     },
                     isPermissionFlowRunning = isPermissionFlowRunning
                 )
@@ -279,43 +279,39 @@ class MainActivity : ComponentActivity() {
         onAlarmUpdate(alarmId, newEnabled = enabled)
     }
 
-    /**
-     * Saves an alarm (creates new or updates existing) and runs permission flow if enabling.
-     * alarmId is null for new alarms.
-     */
-    private fun onSaveAlarm(
-        alarmId: String?,
-        hour: Int,
-        minute: Int,
-        snoozeEnabled: Boolean,
-        snoozeDurationMinutes: Int,
-        repeatDays: Set<Int>,
-        gradualIncreaseEnabled: Boolean,
-        gradualIncreaseDurationSeconds: Int
-    ) {
+    private fun onSaveAlarm(alarm: StoredAlarm) {
         if (isPermissionFlowRunning.value) { return }
 
-        val alarm = alarmId?.let { alarmStore.getAlarmById(it) }
-        val updatedAlarm = alarm?.copy(
-            hour = Hour.require(hour),
-            minute = Minute.require(minute),
-            snoozeEnabled = snoozeEnabled,
-            snoozeDurationMinutes = snoozeDurationMinutes,
-            repeatDays = repeatDays,
-            gradualIncreaseEnabled = gradualIncreaseEnabled,
-            gradualIncreaseDurationSeconds = gradualIncreaseDurationSeconds
-        ) ?: alarmStore.create(hour, minute).copy(
-            snoozeEnabled = snoozeEnabled,
-            snoozeDurationMinutes = snoozeDurationMinutes,
-            repeatDays = repeatDays,
-            gradualIncreaseEnabled = gradualIncreaseEnabled,
-            gradualIncreaseDurationSeconds = gradualIncreaseDurationSeconds
-        )
+        val updatedAlarm = if (alarm.id == "__new__") {
+            // New alarm
+            alarmStore.create(alarm.hour.value, alarm.minute.value).copy(
+                snoozeEnabled = alarm.snoozeEnabled,
+                snoozeDurationMinutes = alarm.snoozeDurationMinutes,
+                repeatDays = alarm.repeatDays,
+                gradualIncreaseEnabled = alarm.gradualIncreaseEnabled,
+                gradualIncreaseDurationSeconds = alarm.gradualIncreaseDurationSeconds,
+                brightColor = alarm.brightColor,
+                dimColor = alarm.dimColor
+            )
+        } else {
+            // Existing alarm - update fields
+            alarmStore.getAlarmById(alarm.id)?.copy(
+                hour = alarm.hour,
+                minute = alarm.minute,
+                snoozeEnabled = alarm.snoozeEnabled,
+                snoozeDurationMinutes = alarm.snoozeDurationMinutes,
+                repeatDays = alarm.repeatDays,
+                gradualIncreaseEnabled = alarm.gradualIncreaseEnabled,
+                gradualIncreaseDurationSeconds = alarm.gradualIncreaseDurationSeconds,
+                brightColor = alarm.brightColor,
+                dimColor = alarm.dimColor
+            ) ?: alarm
+        }
 
         alarmStore.save(updatedAlarm)
 
-        // If alarm was enabled before, cancel old schedule
-        alarm?.let { existingAlarm ->
+        // If old alarm was enabled before, cancel old schedule
+        alarmStore.getAlarmById(updatedAlarm.id)?.let { existingAlarm ->
             if (existingAlarm.enabled) {
                 AlarmScheduler(this).cancel(existingAlarm)
             }

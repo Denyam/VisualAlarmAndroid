@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -38,6 +39,7 @@ import co.denis.VisualAlarm.R
 import co.denis.VisualAlarm.StoredAlarm
 import co.denis.VisualAlarm.Hour
 import co.denis.VisualAlarm.Minute
+import co.denis.VisualAlarm.util.colorFromHex
 import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
@@ -74,8 +76,18 @@ private fun getOrderedWeekDays(context: android.content.Context): List<DayItem> 
     return days
 }
 
+private fun isLightColor(hex: String): Boolean {
+    val color = colorFromHex(hex)
+    // Relative luminance formula per ITU-R BT.709
+    // Threshold of ~0.179 provides optimal contrast ratio between black and white text
+    // (chosen per W3C contrast guidelines: colors above this get black text, below get white)
+    val luminance = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue
+    return luminance > 0.179f
+}
+
 /**
- * Shared alarm editing fields content (repeat days, snooze toggle, snooze duration).
+ * Shared alarm editing fields content (repeat days, snooze toggle, snooze duration,
+ * blinking screen colours).
  * This is the reusable core used by [AlarmEditContent].
  *
  * @param alarm The alarm being edited, or null for adding a new alarm
@@ -85,6 +97,14 @@ private fun getOrderedWeekDays(context: android.content.Context): List<DayItem> 
  * @param onSnoozeEnabledChange Callback when snooze enabled changes
  * @param sliderPosition Current snooze duration slider position (1-20), updated on change
  * @param onSliderPositionChange Callback when slider position changes
+ * @param gradualIncreaseEnabled Current gradual increase state, updated on change
+ * @param onGradualIncreaseEnabledChange Callback when gradual increase changes
+ * @param gradualIncreaseDuration Current gradual increase duration (seconds), updated on change
+ * @param onGradualIncreaseDurationChange Callback when gradual increase duration changes
+ * @param brightColor Current bright colour hex string
+ * @param onBrightColorChange Callback when bright colour changes
+ * @param dimColor Current dim colour hex string
+ * @param onDimColorChange Callback when dim colour changes
  * @param horizontalPadding Horizontal padding for the content
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -101,11 +121,17 @@ private fun AlarmEditFieldsContent(
     onGradualIncreaseEnabledChange: (Boolean) -> Unit,
     gradualIncreaseDuration: Float,
     onGradualIncreaseDurationChange: (Float) -> Unit,
+    brightColor: String,
+    onBrightColorChange: (String) -> Unit,
+    dimColor: String,
+    onDimColorChange: (String) -> Unit,
     horizontalPadding: Dp = 16.dp
 ) {
     val context = LocalContext.current
 
     var snoozeStringIsEmpty by rememberSaveable { mutableStateOf(false) }
+    var showBrightColorDialog by remember { mutableStateOf(false) }
+    var showDimColorDialog by remember { mutableStateOf(false) }
 
     fun snoozeDuration() = sliderPosition.roundToInt()
 
@@ -129,7 +155,7 @@ private fun AlarmEditFieldsContent(
                 .padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(text = stringResource(R.string.repeat_label), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(R.string.repeat_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -146,7 +172,7 @@ private fun AlarmEditFieldsContent(
                                 onRepeatDaysChange(repeatDays + dayItem.dayOfWeek)
                             }
                         },
-                        label = { Text(text = stringResource(dayItem.shortNameRes), style = MaterialTheme.typography.labelLarge) },
+                        label = { Text(text = stringResource(dayItem.shortNameRes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface) },
                         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -164,7 +190,7 @@ private fun AlarmEditFieldsContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.snooze_label), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(R.string.snooze_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Switch(
                 checked = snoozeEnabled,
                 onCheckedChange = onSnoozeEnabledChange
@@ -179,7 +205,7 @@ private fun AlarmEditFieldsContent(
                     .padding(horizontal = horizontalPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = stringResource(R.string.snooze_duration_label), style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.snooze_duration_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -204,7 +230,7 @@ private fun AlarmEditFieldsContent(
                         modifier = Modifier.width(60.dp),
                         singleLine = true
                     )
-                    Text(text = stringResource(R.string.snooze_duration_minutes_suffix), style = MaterialTheme.typography.bodyMedium)
+                    Text(text = stringResource(R.string.snooze_duration_minutes_suffix), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -217,7 +243,7 @@ private fun AlarmEditFieldsContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.gradual_increase_label), style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(R.string.gradual_increase_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Switch(
                 checked = gradualIncreaseEnabled,
                 onCheckedChange = onGradualIncreaseEnabledChange
@@ -232,7 +258,7 @@ private fun AlarmEditFieldsContent(
                     .padding(horizontal = horizontalPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = stringResource(R.string.gradual_increase_duration_label), style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.gradual_increase_duration_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -257,10 +283,91 @@ private fun AlarmEditFieldsContent(
                         modifier = Modifier.width(60.dp),
                         singleLine = true
                     )
-                    Text(text = stringResource(R.string.gradual_increase_duration_seconds_suffix), style = MaterialTheme.typography.bodyMedium)
+                    Text(text = stringResource(R.string.gradual_increase_duration_seconds_suffix), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+
+        // Blinking screen colours
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.blinking_screen_colors_label),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { showBrightColorDialog = true },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorFromHex(brightColor),
+                        contentColor = if (isLightColor(brightColor)) Color.Black else Color.White
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.blinking_screen_colors_bright),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
+                }
+                Button(
+                    onClick = { showDimColorDialog = true },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorFromHex(dimColor),
+                        contentColor = if (isLightColor(dimColor)) Color.Black else Color.White
+                    )
+                ) {
+                    Text(
+                        text = stringResource(R.string.blinking_screen_colors_dim),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+
+    // Bright colour picker dialog
+    if (showBrightColorDialog) {
+        ColorPickerDialog(
+            title = stringResource(R.string.blinking_screen_colors_dialog_title),
+            currentColor = brightColor,
+            onColorChange = { newColor ->
+                onBrightColorChange(newColor)
+                showBrightColorDialog = false
+            },
+            onDismiss = { showBrightColorDialog = false },
+            onReset = {
+                onBrightColorChange("#FFFFFF")
+                showBrightColorDialog = false
+            }
+        )
+    }
+
+    // Dim colour picker dialog
+    if (showDimColorDialog) {
+        ColorPickerDialog(
+            title = stringResource(R.string.blinking_screen_colors_dialog_title),
+            currentColor = dimColor,
+            onColorChange = { newColor ->
+                onDimColorChange(newColor)
+                showDimColorDialog = false
+            },
+            onDismiss = { showDimColorDialog = false },
+            onReset = {
+                onDimColorChange("#000000")
+                showDimColorDialog = false
+            }
+        )
     }
 }
 
@@ -269,7 +376,7 @@ private fun AlarmEditFieldsContent(
  * Can be used in expanded alarm rows, bottom sheets, or dialogs.
  *
  * @param alarm The alarm being edited, or null for adding a new alarm
- * @param onSave Called when any value changes: (hour, minute, snoozeEnabled, snoozeDurationMinutes, repeatDays, gradualIncreaseEnabled, gradualIncreaseDurationSeconds)
+ * @param onSave Called when any value changes: receives a [StoredAlarm] with all current values
  * @param onCancel Called when user cancels editing (only for new alarms)
  * @param onDelete Called when user deletes the alarm (only for existing alarms)
  * @param initialHour Initial hour value (used when time picker is handled externally)
@@ -279,7 +386,7 @@ private fun AlarmEditFieldsContent(
 @Composable
 fun AlarmEditContent(
     alarm: StoredAlarm?,
-    onSave: (Int, Int, Boolean, Int, Set<Int>, Boolean, Int) -> Unit,
+    onSave: (StoredAlarm) -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)? = null,
     initialHour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
@@ -299,27 +406,35 @@ fun AlarmEditContent(
             (alarm?.gradualIncreaseDurationSeconds ?: StoredAlarm.DEFAULT_GRADUAL_INCREASE_DURATION_SECONDS).toFloat()
         )
     }
+    var brightColor by rememberSaveable { mutableStateOf(alarm?.brightColor ?: "#FFFFFF") }
+    var dimColor by rememberSaveable { mutableStateOf(alarm?.dimColor ?: "#000000") }
 
     val isNewAlarm = alarm == null || alarm.id == "__new__"
 
     // Auto-save helper: calls onSave with current values
     fun autoSave() {
-		if (isNewAlarm) return
+        if (isNewAlarm) return
 
-        onSave(
-            initialHour,
-            initialMinute,
-            snoozeEnabled,
-            sliderPosition.roundToInt(),
-            repeatDays,
-            gradualIncreaseEnabled,
-            gradualIncreaseDuration.roundToInt()
+        val currentAlarm = StoredAlarm(
+            id = alarm?.id ?: "__new__",
+            requestCode = alarm?.requestCode ?: 0,
+            hour = Hour.require(initialHour),
+            minute = Minute.require(initialMinute),
+            enabled = alarm?.enabled ?: true,
+            snoozeEnabled = snoozeEnabled,
+            snoozeDurationMinutes = sliderPosition.roundToInt(),
+            repeatDays = repeatDays,
+            gradualIncreaseEnabled = gradualIncreaseEnabled,
+            gradualIncreaseDurationSeconds = gradualIncreaseDuration.roundToInt(),
+            brightColor = brightColor,
+            dimColor = dimColor
         )
+        onSave(currentAlarm)
     }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(Unit) {
-        snapshotFlow { sliderPosition to gradualIncreaseDuration }
+        snapshotFlow { sliderPosition to gradualIncreaseDuration to brightColor to dimColor }
             .debounce(300)
             .distinctUntilChanged()
             .drop(1)
@@ -358,6 +473,16 @@ fun AlarmEditContent(
             onGradualIncreaseDurationChange = { newValue ->
                 gradualIncreaseDuration = newValue
                 // autoSave() is called by debounced flow after 300ms of inactivity
+            },
+            brightColor = brightColor,
+            onBrightColorChange = { newValue ->
+                brightColor = newValue
+                autoSave()
+            },
+            dimColor = dimColor,
+            onDimColorChange = { newValue ->
+                dimColor = newValue
+                autoSave()
             },
             horizontalPadding = 16.dp
         )
@@ -423,7 +548,7 @@ fun AlarmEditContentAddPreview() {
         Column(modifier = Modifier.padding(16.dp)) {
             AlarmEditContent(
                 alarm = null,
-                onSave = { _, _, _, _, _, _, _ -> },
+                onSave = { _ -> },
                 onCancel = { },
                 onDelete = null,
                 initialHour = 7,
@@ -455,11 +580,13 @@ fun AlarmEditContentEditPreview() {
                 snoozeDurationMinutes = 10,
                 repeatDays = setOf(Calendar.MONDAY, Calendar.WEDNESDAY, Calendar.FRIDAY),
                 gradualIncreaseEnabled = true,
-                gradualIncreaseDurationSeconds = 60
+                gradualIncreaseDurationSeconds = 60,
+                brightColor = "#FFFFFF",
+                dimColor = "#000000"
             )
             AlarmEditContent(
                 alarm = mockAlarm,
-                onSave = { _, _, _, _, _, _, _ -> },
+                onSave = { _ -> },
                 onCancel = { },
                 onDelete = { },
                 initialHour = 7,
@@ -491,11 +618,13 @@ fun AlarmEditContentSnoozeDisabledPreview() {
                 snoozeDurationMinutes = 9,
                 repeatDays = emptySet(),
                 gradualIncreaseEnabled = false,
-                gradualIncreaseDurationSeconds = 60
+                gradualIncreaseDurationSeconds = 60,
+                brightColor = "#FFFFFF",
+                dimColor = "#000000"
             )
             AlarmEditContent(
                 alarm = mockAlarm,
-                onSave = { _, _, _, _, _, _, _ -> },
+                onSave = { _ -> },
                 onCancel = { },
                 onDelete = { },
                 initialHour = 22,
@@ -520,7 +649,7 @@ fun AlarmEditContentAddDarkPreview() {
         Column(modifier = Modifier.padding(16.dp)) {
             AlarmEditContent(
                 alarm = null,
-                onSave = { _, _, _, _, _, _, _ -> },
+                onSave = { _ -> },
                 onCancel = { },
                 onDelete = null,
                 initialHour = 7,

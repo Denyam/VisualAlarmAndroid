@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.delay
 import co.denis.VisualAlarm.util.GradualIncreaseController
+import co.denis.VisualAlarm.util.colorFromHex
 
 class AlarmActivity : ComponentActivity() {
 
@@ -96,10 +97,15 @@ class AlarmActivity : ComponentActivity() {
             )
         }
 
+        val brightColor = colorFromHex(alarm?.brightColor ?: "#FFFFFF")
+        val dimColor = colorFromHex(alarm?.dimColor ?: "#000000")
+
         setContent {
             VisualAlarmTheme {
                 RingingScreen(
                     alarmId = alarmId,
+                    brightColor = brightColor,
+                    dimColor = dimColor,
                     onBrightFrame = { bright ->
                         setScreenBrightness(if (bright) brightFrameMaxBrightness else DIM_SCREEN_BRIGHTNESS)
                     },
@@ -176,6 +182,8 @@ class AlarmActivity : ComponentActivity() {
 @Composable
 fun RingingScreen(
     alarmId: String,
+    brightColor: Color = Color.White,
+    dimColor: Color = Color.Black,
     onBrightFrame: (Boolean) -> Unit,
     onStop: () -> Unit,
     onSnooze: () -> Unit
@@ -191,8 +199,8 @@ fun RingingScreen(
         }
     }
 
-    val background = if (brightFrame) Color.White else Color.Black
-    val contentColor = if (brightFrame) Color.Black else Color.White
+    val background = if (brightFrame) brightColor else dimColor
+    val contentColor = if (brightFrame) dimColor else brightColor
 
     Column(
         modifier = Modifier

@@ -73,4 +73,11 @@
     <!-- Notification Channel -->
     <string name="alarm_notification_channel_name">Сповіщення будильника</string>
     <string name="alarm_notification_channel_description">Канал для сповіщень будильника</string>
+
+    <!-- Blinking screen colours -->
+    <string name="blinking_screen_colors_label">Кольори мигання екрана</string>
+    <string name="blinking_screen_colors_bright">Яскравий колір</string>
+    <string name="blinking_screen_colors_dim">Тємний колір</string>
+    <string name="blinking_screen_colors_dialog_title">Оберіть колір</string>
+    <string name="blinking_screen_colors_reset">Скинути за замовчуванням</string>
 </resources>
