@@ -166,10 +166,11 @@ class AlarmActivity : ComponentActivity() {
         else
             brightnessGrowSequence.last()
 
-        dimFrameBrightness = if (currentGrowStep > 0)
-            brightnessGrowSequence[currentGrowStep - 1]
-        else
-            DIM_SCREEN_BRIGHTNESS
+        dimFrameBrightness = when (currentGrowStep) {
+            0 -> DIM_SCREEN_BRIGHTNESS
+            sequenceLength - 1 -> brightnessGrowSequence[currentGrowStep - 2]
+            else -> brightnessGrowSequence[currentGrowStep - 1]
+        }
     }
 
     companion object {
