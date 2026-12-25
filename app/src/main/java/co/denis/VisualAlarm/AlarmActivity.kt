@@ -57,8 +57,6 @@ class AlarmActivity : ComponentActivity() {
         0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 1f
     )
 
-    private var currentGrowStep = 0
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -159,7 +157,7 @@ class AlarmActivity : ComponentActivity() {
 
     private fun gradualIncreaseIteration(value: Float) {
         val sequenceLength = brightnessGrowSequence.size
-        currentGrowStep = (sequenceLength * value).toInt()
+        val currentGrowStep = (sequenceLength * value).toInt()
 
         brightFrameBrightness = if (currentGrowStep < sequenceLength)
             brightnessGrowSequence[currentGrowStep]
@@ -168,7 +166,7 @@ class AlarmActivity : ComponentActivity() {
 
         dimFrameBrightness = when (currentGrowStep) {
             0 -> DIM_SCREEN_BRIGHTNESS
-            sequenceLength - 1 -> brightnessGrowSequence[currentGrowStep - 2]
+            sequenceLength -> brightnessGrowSequence[currentGrowStep - 2]
             else -> brightnessGrowSequence[currentGrowStep - 1]
         }
     }
