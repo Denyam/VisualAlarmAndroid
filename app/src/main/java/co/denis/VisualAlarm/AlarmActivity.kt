@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +50,12 @@ class AlarmActivity : ComponentActivity() {
 
     // Controls gradual brightness increase for bright frames
     private var gradualIncreaseController: GradualIncreaseController? = null
-    private var brightFrameMaxBrightness = 1f
+    private var brightFrameBrightness = 1f
+    private var dimFrameBrightness = DIM_SCREEN_BRIGHTNESS
+
+    private val brightnessGrowSequence = arrayOf(
+        0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 1f
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,30 +74,33 @@ class AlarmActivity : ComponentActivity() {
         val alarmStore = (applicationContext as AlarmApplication).alarmStore
         val alarm = alarmStore.getAlarmById(alarmId)
 
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-			setShowWhenLocked(true)
-		} else {
-			window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-		}
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-			setTurnScreenOn(true)
-		} else {
-			window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-		}
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setTurnScreenOn(true)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
 
         // Keep the screen on for the whole alarm so the strobe never times out.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Start at 10% brightness if gradual increase is enabled, else full brightness
+
         val initialBrightness = if (alarm?.gradualIncreaseEnabled == true) 0.1f else 1f
-        brightFrameMaxBrightness = initialBrightness
+        brightFrameBrightness = initialBrightness
         setScreenBrightness(initialBrightness)
 
-        // Start gradual brightness ramp if enabled
         if (alarm?.gradualIncreaseEnabled == true) {
-            gradualIncreaseController = GradualIncreaseController(alarm.gradualIncreaseDurationSeconds)
+            gradualIncreaseController =
+                GradualIncreaseController(alarm.gradualIncreaseDurationSeconds)
             gradualIncreaseController?.start(
-                onProgress = { brightFrameMaxBrightness = it },
-                onComplete = { brightFrameMaxBrightness = 1f }
+                onProgress = ::gradualIncreaseIteration,
+                onComplete = {
+                    brightFrameBrightness = brightnessGrowSequence.last()
+                    dimFrameBrightness = DIM_SCREEN_FINAL_BRIGHTNESS
+                }
             )
         }
 
@@ -107,7 +114,7 @@ class AlarmActivity : ComponentActivity() {
                     brightColor = brightColor,
                     dimColor = dimColor,
                     onBrightFrame = { bright ->
-                        setScreenBrightness(if (bright) brightFrameMaxBrightness else DIM_SCREEN_BRIGHTNESS)
+                        setScreenBrightness(if (bright) brightFrameBrightness else dimFrameBrightness)
                     },
                     onStop = {
                         stopAlarmService()
@@ -124,18 +131,13 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Keep the active Intent reference current.
+
         setIntent(intent)
-        // The system may reuse an existing instance instead of creating a new one,
-        // so re-arm the ringtone to make sure the alarm is still audible.
-        // The service handles the ringtone now, so no need to restart it here.
     }
 
     override fun onDestroy() {
-        // Cancel gradual increase controller
         gradualIncreaseController?.cancel()
         gradualIncreaseController = null
-        // Hand brightness control back to the system setting.
         setScreenBrightness(DEFAULT_SCREEN_BRIGHTNESS)
         try {
             unregisterReceiver(alarmStoppedReceiver)
@@ -153,16 +155,28 @@ class AlarmActivity : ComponentActivity() {
         stopService(Intent(this, AlarmRingingService::class.java))
     }
 
+    private fun gradualIncreaseIteration(value: Float) {
+        val sequenceLength = brightnessGrowSequence.size
+        val currentGrowStep = (sequenceLength * value).toInt()
+
+        brightFrameBrightness = if (currentGrowStep < sequenceLength)
+            brightnessGrowSequence[currentGrowStep]
+        else
+            brightnessGrowSequence.last()
+
+        dimFrameBrightness = when (currentGrowStep) {
+            0 -> DIM_SCREEN_BRIGHTNESS
+            sequenceLength -> brightnessGrowSequence[currentGrowStep - 2]
+            else -> brightnessGrowSequence[currentGrowStep - 1]
+        }
+    }
+
     companion object {
         /** Follows the system brightness slider instead of a fixed value. */
         private const val DEFAULT_SCREEN_BRIGHTNESS = -1f
 
-        /**
-         * Near-off on the "black" strobe frames. Not quite 0 so the display
-         * stays technically on (0 can be treated as "don't change" or trigger
-         * adaptive-brightness quirks on some devices).
-         */
         private const val DIM_SCREEN_BRIGHTNESS = 0.02f
+        private const val DIM_SCREEN_FINAL_BRIGHTNESS = 0.6f
     }
 }
 
@@ -247,9 +261,4 @@ fun RingingScreen(
     }
 }
 
-/**
- * Half-period of both strobes, shared by the screen and the torch:
- * the screen shows white for 2000 ms, black for 2000 ms, and
- * the torch fires at the same cadence (used by [TorchFlasher]).
- */
 const val STROBE_HALF_PERIOD_MS = 2000L
