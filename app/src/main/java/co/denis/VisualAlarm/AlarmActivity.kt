@@ -53,8 +53,6 @@ class AlarmActivity : ComponentActivity() {
     private var brightFrameBrightness = 1f
     private var dimFrameBrightness = DIM_SCREEN_BRIGHTNESS
 
-    private var alarm: StoredAlarm? = null
-
     private val brightnessGrowSequence = arrayOf(
         0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 1f
     )
@@ -76,7 +74,7 @@ class AlarmActivity : ComponentActivity() {
 
         // Load alarm to check gradual increase settings
         val alarmStore = (applicationContext as AlarmApplication).alarmStore
-        alarm = alarmStore.getAlarmById(alarmId)
+        val alarm = alarmStore.getAlarmById(alarmId)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -96,18 +94,16 @@ class AlarmActivity : ComponentActivity() {
         brightFrameBrightness = initialBrightness
         setScreenBrightness(initialBrightness)
 
-        alarm?.let {
-            if (it.gradualIncreaseEnabled) {
-                gradualIncreaseController =
-                    GradualIncreaseController(it.gradualIncreaseDurationSeconds)
-                gradualIncreaseController?.start(
-                    onProgress = ::gradualIncreaseIteration,
-                    onComplete = {
-                        brightFrameBrightness = brightnessGrowSequence.last()
-                        dimFrameBrightness = DIM_SCREEN_FINAL_BRIGHTNESS
-                    }
-                )
-            }
+        if (alarm?.gradualIncreaseEnabled == true) {
+            gradualIncreaseController =
+                GradualIncreaseController(alarm.gradualIncreaseDurationSeconds)
+            gradualIncreaseController?.start(
+                onProgress = ::gradualIncreaseIteration,
+                onComplete = {
+                    brightFrameBrightness = brightnessGrowSequence.last()
+                    dimFrameBrightness = DIM_SCREEN_FINAL_BRIGHTNESS
+                }
+            )
         }
 
         val brightColor = colorFromHex(alarm?.brightColor ?: "#FFFFFF")
@@ -137,18 +133,13 @@ class AlarmActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Keep the active Intent reference current.
+
         setIntent(intent)
-        // The system may reuse an existing instance instead of creating a new one,
-        // so re-arm the ringtone to make sure the alarm is still audible.
-        // The service handles the ringtone now, so no need to restart it here.
     }
 
     override fun onDestroy() {
-        // Cancel gradual increase controller
         gradualIncreaseController?.cancel()
         gradualIncreaseController = null
-        // Hand brightness control back to the system setting.
         setScreenBrightness(DEFAULT_SCREEN_BRIGHTNESS)
         try {
             unregisterReceiver(alarmStoppedReceiver)
@@ -185,11 +176,6 @@ class AlarmActivity : ComponentActivity() {
         /** Follows the system brightness slider instead of a fixed value. */
         private const val DEFAULT_SCREEN_BRIGHTNESS = -1f
 
-        /**
-         * Near-off on the "black" strobe frames. Not quite 0 so the display
-         * stays technically on (0 can be treated as "don't change" or trigger
-         * adaptive-brightness quirks on some devices).
-         */
         private const val DIM_SCREEN_BRIGHTNESS = 0.02f
         private const val DIM_SCREEN_FINAL_BRIGHTNESS = 0.6f
     }
@@ -276,9 +262,4 @@ fun RingingScreen(
     }
 }
 
-/**
- * Half-period of both strobes, shared by the screen and the torch:
- * the screen shows white for 2000 ms, black for 2000 ms, and
- * the torch fires at the same cadence (used by [TorchFlasher]).
- */
 const val STROBE_HALF_PERIOD_MS = 2000L
