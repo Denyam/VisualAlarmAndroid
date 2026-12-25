@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +50,16 @@ class AlarmActivity : ComponentActivity() {
 
     // Controls gradual brightness increase for bright frames
     private var gradualIncreaseController: GradualIncreaseController? = null
-    private var brightFrameMaxBrightness = 1f
+    private var brightFrameBrightness = 1f
+    private var dimFrameBrightness = DIM_SCREEN_BRIGHTNESS
+
+    private var alarm: StoredAlarm? = null
+
+    private val brightnessGrowSequence = arrayOf(
+        0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 1f
+    )
+
+    private var currentGrowStep = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,33 +76,38 @@ class AlarmActivity : ComponentActivity() {
 
         // Load alarm to check gradual increase settings
         val alarmStore = (applicationContext as AlarmApplication).alarmStore
-        val alarm = alarmStore.getAlarmById(alarmId)
+        alarm = alarmStore.getAlarmById(alarmId)
 
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-			setShowWhenLocked(true)
-		} else {
-			window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-		}
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-			setTurnScreenOn(true)
-		} else {
-			window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
-		}
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setTurnScreenOn(true)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
 
         // Keep the screen on for the whole alarm so the strobe never times out.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Start at 10% brightness if gradual increase is enabled, else full brightness
+
         val initialBrightness = if (alarm?.gradualIncreaseEnabled == true) 0.1f else 1f
-        brightFrameMaxBrightness = initialBrightness
+        brightFrameBrightness = initialBrightness
         setScreenBrightness(initialBrightness)
 
-        // Start gradual brightness ramp if enabled
-        if (alarm?.gradualIncreaseEnabled == true) {
-            gradualIncreaseController = GradualIncreaseController(alarm.gradualIncreaseDurationSeconds)
-            gradualIncreaseController?.start(
-                onProgress = { brightFrameMaxBrightness = it },
-                onComplete = { brightFrameMaxBrightness = 1f }
-            )
+        alarm?.let {
+            if (it.gradualIncreaseEnabled) {
+                gradualIncreaseController =
+                    GradualIncreaseController(it.gradualIncreaseDurationSeconds)
+                gradualIncreaseController?.start(
+                    onProgress = ::gradualIncreaseIteration,
+                    onComplete = {
+                        brightFrameBrightness = brightnessGrowSequence.last()
+                        dimFrameBrightness = DIM_SCREEN_FINAL_BRIGHTNESS
+                    }
+                )
+            }
         }
 
         val brightColor = colorFromHex(alarm?.brightColor ?: "#FFFFFF")
@@ -107,7 +120,7 @@ class AlarmActivity : ComponentActivity() {
                     brightColor = brightColor,
                     dimColor = dimColor,
                     onBrightFrame = { bright ->
-                        setScreenBrightness(if (bright) brightFrameMaxBrightness else DIM_SCREEN_BRIGHTNESS)
+                        setScreenBrightness(if (bright) brightFrameBrightness else dimFrameBrightness)
                     },
                     onStop = {
                         stopAlarmService()
@@ -153,6 +166,21 @@ class AlarmActivity : ComponentActivity() {
         stopService(Intent(this, AlarmRingingService::class.java))
     }
 
+    private fun gradualIncreaseIteration(value: Float) {
+        val sequenceLength = brightnessGrowSequence.size
+        currentGrowStep = (sequenceLength * value).toInt()
+
+        brightFrameBrightness = if (currentGrowStep < sequenceLength)
+            brightnessGrowSequence[currentGrowStep]
+        else
+            brightnessGrowSequence.last()
+
+        dimFrameBrightness = if (currentGrowStep > 0)
+            brightnessGrowSequence[currentGrowStep - 1]
+        else
+            DIM_SCREEN_BRIGHTNESS
+    }
+
     companion object {
         /** Follows the system brightness slider instead of a fixed value. */
         private const val DEFAULT_SCREEN_BRIGHTNESS = -1f
@@ -163,6 +191,7 @@ class AlarmActivity : ComponentActivity() {
          * adaptive-brightness quirks on some devices).
          */
         private const val DIM_SCREEN_BRIGHTNESS = 0.02f
+        private const val DIM_SCREEN_FINAL_BRIGHTNESS = 0.6f
     }
 }
 
