@@ -7,8 +7,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -24,7 +30,12 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import co.denis.VisualAlarm.R
@@ -127,7 +138,6 @@ fun ColorPickerDialog(
                             blue = color.blue.coerceIn(0f, 1f),
                             alpha = color.alpha
                         )
-                        //brightness = 1f
                     },
                     diameter = 180.dp
                 )
@@ -142,12 +152,55 @@ fun ColorPickerDialog(
                         text = stringResource(R.string.blinking_screen_colors_bright),
                         style = MaterialTheme.typography.labelMedium
                     )
-                    Slider(
-                        value = brightness,
-                        onValueChange = { brightness = it },
-                        valueRange = 0f..1f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+
+                    // Gradient bar from black (brightness 0) to selected colour (brightness 1)
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { offset: Offset ->
+                                        brightness =
+                                            (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    }
+                                )
+                            }
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { offset: Offset ->
+                                        brightness = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    },
+                                    onDrag = { change: PointerInputChange, _ ->
+                                        change.consume()
+                                        brightness = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    }
+                                )
+                            }
+                    ) {
+                        val barWidth = size.width
+                        val barHeight = size.height
+
+                        // Draw black-to-colour gradient
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Black,
+                                    selectedColor
+                                )
+                            ),
+                            size = Size(barWidth, barHeight)
+                        )
+
+                        // Draw brightness thumb
+                        val thumbX = (brightness * barWidth).coerceIn(0f, barWidth - 14f)
+                        val thumbSize = 14f
+                        drawCircle(
+                            color = Color.White,
+                            radius = thumbSize / 2f,
+                            center = Offset(thumbX + thumbSize / 2f, barHeight / 2f)
+                        )
+                    }
                 }
 
                 // Hex text field
@@ -158,7 +211,7 @@ fun ColorPickerDialog(
                         if (newValue.startsWith("#")) {
                             try {
                                 val parsed = android.graphics.Color.parseColor(newValue)
-                                selectedColor = androidx.compose.ui.graphics.Color(
+                                selectedColor = Color(
                                     red = (parsed shr 16 and 0xff).toFloat() / 255f,
                                     green = (parsed shr 8 and 0xff).toFloat() / 255f,
                                     blue = (parsed and 0xff).toFloat() / 255f,
