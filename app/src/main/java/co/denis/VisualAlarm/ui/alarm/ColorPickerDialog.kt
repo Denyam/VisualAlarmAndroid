@@ -88,15 +88,8 @@ fun ColorPickerDialog(
     // value changes, which was the main source of the visible lag.
     var hexValue by remember { mutableStateOf(currentColor) }
 
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
-    LaunchedEffect(Unit) {
-        snapshotFlow {
-            brightenedColor
-        }
-        .debounce(100)
-        .collect { color ->
-            hexValue = toHexString(color)
-        }
+    LaunchedEffect(brightenedColor) {
+        hexValue = toHexString(brightenedColor)
     }
 
     Dialog(
