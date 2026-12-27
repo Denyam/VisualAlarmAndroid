@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,7 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import co.denis.VisualAlarm.R
@@ -33,7 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 
 /**
  * Colour picker dialog composable. Allows picking a colour via a colour wheel
- * with a preview swatch and hex input.
+ * with a preview swatch, brightness slider and hex input.
  *
  * @param title Dialog title.
  * @param currentColor Current hex colour string (e.g. "#FFFFFF").
@@ -52,7 +53,7 @@ fun ColorPickerDialog(
 ) {
     // Parse hex string to Compose Color
     val initialColor = android.graphics.Color.parseColor(currentColor)
-    val initialComposeColor = androidx.compose.ui.graphics.Color(
+    val initialComposeColor = Color(
         red = (initialColor shr 16 and 0xff).toFloat() / 255f,
         green = (initialColor shr 8 and 0xff).toFloat() / 255f,
         blue = (initialColor and 0xff).toFloat() / 255f,
@@ -60,6 +61,15 @@ fun ColorPickerDialog(
     )
 
     var selectedColor by remember { mutableStateOf(initialComposeColor) }
+    var brightness by remember { mutableStateOf(1f) }
+
+    // Apply brightness to the base colour for the preview and OK callback.
+    val brightenedColor = Color(
+        red = selectedColor.red * brightness,
+        green = selectedColor.green * brightness,
+        blue = selectedColor.blue * brightness,
+        alpha = selectedColor.alpha
+    )
 
     // The hex field keeps its own text. The colour wheel only updates the colour
     // and preview swatch - it doesn't rewrite this field on every frame of a drag.
@@ -70,7 +80,7 @@ fun ColorPickerDialog(
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(Unit) {
         snapshotFlow {
-            selectedColor
+            brightenedColor
         }
         .debounce(100)
         .collect { color ->
@@ -102,7 +112,7 @@ fun ColorPickerDialog(
                 Box(
                     modifier = Modifier
                         .size(60.dp)
-                        .background(selectedColor)
+                        .background(brightenedColor)
                         .align(Alignment.CenterHorizontally)
                 )
 
@@ -110,10 +120,35 @@ fun ColorPickerDialog(
                 ColorWheel(
                     selectedColor = selectedColor,
                     onColorChange = { color ->
-                        selectedColor = color
+                        // Remove brightness influence: store base colour at full brightness.
+                        selectedColor = Color(
+                            red = color.red.coerceIn(0f, 1f),
+                            green = color.green.coerceIn(0f, 1f),
+                            blue = color.blue.coerceIn(0f, 1f),
+                            alpha = color.alpha
+                        )
+                        //brightness = 1f
                     },
                     diameter = 180.dp
                 )
+
+                // Brightness slider
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.blinking_screen_colors_bright),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Slider(
+                        value = brightness,
+                        onValueChange = { brightness = it },
+                        valueRange = 0f..1f,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 // Hex text field
                 androidx.compose.material3.TextField(
@@ -129,6 +164,7 @@ fun ColorPickerDialog(
                                     blue = (parsed and 0xff).toFloat() / 255f,
                                     alpha = 1f
                                 )
+                                brightness = 1f
                             } catch (_: Exception) {
                                 // Ignore invalid hex input
                             }
@@ -156,7 +192,7 @@ fun ColorPickerDialog(
                     }
                     Button(
                         onClick = {
-                            onColorChange(toHexString(selectedColor))
+                            onColorChange(toHexString(brightenedColor))
                             onDismiss()
                         }
                     ) {

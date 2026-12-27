@@ -3,6 +3,7 @@ package co.denis.VisualAlarm.ui.alarm
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,14 @@ fun ColorWheel(
     Canvas(
         modifier = Modifier
             .size(diameter)
+            .pointerInput(key1 = Unit) {
+                detectTapGestures(
+                    onPress = { offset: Offset ->
+                        val color = offsetToColor(offset, size.width.toFloat())
+                        onColorChange(color)
+                    }
+                )
+            }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { offset: Offset ->
