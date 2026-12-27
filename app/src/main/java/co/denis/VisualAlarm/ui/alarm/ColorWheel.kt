@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,6 +42,9 @@ fun ColorWheel(
     Canvas(
         modifier = Modifier
             .size(diameter)
+            .semantics {
+                contentDescription = "Colour wheel. Drag to select hue and saturation."
+            }
             .pointerInput(key1 = Unit) {
                 detectTapGestures(
                     onPress = { offset: Offset ->

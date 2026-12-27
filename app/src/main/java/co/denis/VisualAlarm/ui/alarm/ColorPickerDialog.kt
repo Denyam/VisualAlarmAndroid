@@ -23,8 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,7 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 
 /**
  * Colour picker dialog composable. Allows picking a colour via a colour wheel
- * with a preview swatch, brightness slider and hex input.
+ * with a preview swatch, brightness slider and read-only hex display.
  *
  * @param title Dialog title.
  * @param currentColor Current hex colour string (e.g. "#FFFFFF").
@@ -59,7 +57,6 @@ fun ColorPickerDialog(
     onDismiss: () -> Unit,
     onReset: () -> Unit
 ) {
-    // Parse hex string to Compose Color
     val initialColor = android.graphics.Color.parseColor(currentColor)
     val initialComposeColor = Color(
         red = (initialColor shr 16 and 0xff).toFloat() / 255f,
@@ -71,7 +68,6 @@ fun ColorPickerDialog(
     var selectedColor by remember { mutableStateOf(initialComposeColor) }
     var brightness by remember { mutableStateOf(1f) }
 
-    // Apply brightness to the base colour for the preview and OK callback.
     val brightenedColor = Color(
         red = selectedColor.red * brightness,
         green = selectedColor.green * brightness,
@@ -79,21 +75,10 @@ fun ColorPickerDialog(
         alpha = selectedColor.alpha
     )
 
-    // The hex field keeps its own text. The colour wheel only updates the colour
-    // and preview swatch - it doesn't rewrite this field on every frame of a drag.
-    // A fully controlled TextField is recomposed and re-measured each time its
-    // value changes, which was the main source of the visible lag.
     var hexValue by remember { mutableStateOf(currentColor) }
 
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(brightenedColor) {
-        snapshotFlow {
-            brightenedColor
-        }
-        .debounce(50)
-        .collect { color ->
-            hexValue = toHexString(brightenedColor)
-        }
+        hexValue = toHexString(brightenedColor)
     }
 
     Dialog(
@@ -124,7 +109,6 @@ fun ColorPickerDialog(
                         .align(Alignment.CenterHorizontally)
                 )
 
-                // Colour wheel
                 ColorWheel(
                     selectedColor = selectedColor,
                     onColorChange = { color ->
@@ -200,28 +184,13 @@ fun ColorPickerDialog(
                     }
                 }
 
-                // Hex text field
+                // Hex colour display (read-only)
                 androidx.compose.material3.TextField(
                     value = hexValue,
-                    onValueChange = { newValue ->
-                        hexValue = newValue
-                        if (newValue.startsWith("#")) {
-                            try {
-                                val parsed = android.graphics.Color.parseColor(newValue)
-                                selectedColor = Color(
-                                    red = (parsed shr 16 and 0xff).toFloat() / 255f,
-                                    green = (parsed shr 8 and 0xff).toFloat() / 255f,
-                                    blue = (parsed and 0xff).toFloat() / 255f,
-                                    alpha = 1f
-                                )
-                                brightness = 1f
-                            } catch (_: Exception) {
-                                // Ignore invalid hex input
-                            }
-                        }
-                    },
+                    onValueChange = { },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    enabled = false
                 )
 
                 FlowRow(
