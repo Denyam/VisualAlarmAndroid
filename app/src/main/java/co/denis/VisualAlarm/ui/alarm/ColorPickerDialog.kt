@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,8 +85,15 @@ fun ColorPickerDialog(
     // value changes, which was the main source of the visible lag.
     var hexValue by remember { mutableStateOf(currentColor) }
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(brightenedColor) {
-        hexValue = toHexString(brightenedColor)
+        snapshotFlow {
+            brightenedColor
+        }
+        .debounce(50)
+        .collect { color ->
+            hexValue = toHexString(brightenedColor)
+        }
     }
 
     Dialog(

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -14,6 +13,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 
 /**
  * A simple hue/saturation colour wheel.
@@ -178,6 +178,5 @@ private fun hsvToRgb(h: Float, s: Float, v: Float): Triple<Float, Float, Float> 
 
 private fun cos(radians: Float) = kotlin.math.cos(radians.toDouble()).toFloat()
 private fun sin(radians: Float) = kotlin.math.sin(radians.toDouble()).toFloat()
-private fun abs(value: Float) = kotlin.math.abs(value.toDouble()).toFloat()
 private fun maxOf(a: Float, b: Float, c: Float) = kotlin.math.max(kotlin.math.max(a, b), c)
 private fun minOf(a: Float, b: Float, c: Float) = kotlin.math.min(kotlin.math.min(a, b), c)
