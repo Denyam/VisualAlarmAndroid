@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -77,8 +79,15 @@ fun ColorPickerDialog(
 
     var hexValue by remember { mutableStateOf(currentColor) }
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(brightenedColor) {
-        hexValue = toHexString(brightenedColor)
+        snapshotFlow {
+            brightenedColor
+        }
+        .debounce(50)
+        .collect { color ->
+            hexValue = toHexString(brightenedColor)
+        }
     }
 
     Dialog(

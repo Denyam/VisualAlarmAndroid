@@ -111,7 +111,6 @@ private fun offsetToColor(offset: Offset, diameterPx: Float): Color {
     val dy = offset.y - centerY
     val distance = Math.hypot(dx.toDouble(), dy.toDouble())
 
-    // Angle in degrees, 0° = right (red), increasing counter-clockwise.
     var angle = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
     if (angle < 0f) angle += 360f
 
