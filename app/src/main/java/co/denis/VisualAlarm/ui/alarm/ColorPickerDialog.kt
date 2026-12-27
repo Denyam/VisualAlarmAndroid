@@ -23,7 +23,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import co.denis.VisualAlarm.R
@@ -32,7 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * Colour picker dialog composable. Allows picking a colour via RGB sliders
+ * Colour picker dialog composable. Allows picking a colour via a colour wheel
  * with a preview swatch and hex input.
  *
  * @param title Dialog title.
@@ -50,24 +50,27 @@ fun ColorPickerDialog(
     onDismiss: () -> Unit,
     onReset: () -> Unit
 ) {
-    // Parse hex string to int ARGB
+    // Parse hex string to Compose Color
     val initialColor = android.graphics.Color.parseColor(currentColor)
-    var red by remember { mutableStateOf((initialColor shr 16 and 0xff).toFloat() / 255f) }
-    var green by remember { mutableStateOf((initialColor shr 8 and 0xff).toFloat() / 255f) }
-    var blue by remember { mutableStateOf((initialColor and 0xff).toFloat() / 255f) }
+    val initialComposeColor = androidx.compose.ui.graphics.Color(
+        red = (initialColor shr 16 and 0xff).toFloat() / 255f,
+        green = (initialColor shr 8 and 0xff).toFloat() / 255f,
+        blue = (initialColor and 0xff).toFloat() / 255f,
+        alpha = 1f
+    )
 
-    val rgbColor = androidx.compose.ui.graphics.Color(red, green, blue, 1f)
+    var selectedColor by remember { mutableStateOf(initialComposeColor) }
 
-    // The hex field keeps its own text. Sliders only update the colour channels
-    // and the preview swatch - they don't rewrite this field on every frame of
-    // a drag. A fully controlled TextField is recomposed and re-measured each
-    // time its value changes, which was the main source of the visible lag.
+    // The hex field keeps its own text. The colour wheel only updates the colour
+    // and preview swatch - it doesn't rewrite this field on every frame of a drag.
+    // A fully controlled TextField is recomposed and re-measured each time its
+    // value changes, which was the main source of the visible lag.
     var hexValue by remember { mutableStateOf(currentColor) }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     LaunchedEffect(Unit) {
         snapshotFlow {
-            Color(red, green, blue, 1f)
+            selectedColor
         }
         .debounce(100)
         .collect { color ->
@@ -99,13 +102,18 @@ fun ColorPickerDialog(
                 Box(
                     modifier = Modifier
                         .size(60.dp)
-                        .background(rgbColor)
+                        .background(selectedColor)
                         .align(Alignment.CenterHorizontally)
                 )
 
-                ColorSlider("Red", red) { red = it }
-                ColorSlider("Green", green) { green = it }
-                ColorSlider("Blue", blue) { blue = it }
+                // Colour wheel
+                ColorWheel(
+                    selectedColor = selectedColor,
+                    onColorChange = { color ->
+                        selectedColor = color
+                    },
+                    diameter = 180.dp
+                )
 
                 // Hex text field
                 androidx.compose.material3.TextField(
@@ -115,9 +123,12 @@ fun ColorPickerDialog(
                         if (newValue.startsWith("#")) {
                             try {
                                 val parsed = android.graphics.Color.parseColor(newValue)
-                                red = (parsed shr 16 and 0xff).toFloat() / 255f
-                                green = (parsed shr 8 and 0xff).toFloat() / 255f
-                                blue = (parsed and 0xff).toFloat() / 255f
+                                selectedColor = androidx.compose.ui.graphics.Color(
+                                    red = (parsed shr 16 and 0xff).toFloat() / 255f,
+                                    green = (parsed shr 8 and 0xff).toFloat() / 255f,
+                                    blue = (parsed and 0xff).toFloat() / 255f,
+                                    alpha = 1f
+                                )
                             } catch (_: Exception) {
                                 // Ignore invalid hex input
                             }
@@ -134,7 +145,6 @@ fun ColorPickerDialog(
                     TextButton(
                         onClick = {
                             onReset()
-                            onDismiss()
                         }
                     ) {
                         Text(text = stringResource(R.string.blinking_screen_colors_reset))
@@ -146,7 +156,7 @@ fun ColorPickerDialog(
                     }
                     Button(
                         onClick = {
-                            onColorChange(toHexString(rgbColor))
+                            onColorChange(toHexString(selectedColor))
                             onDismiss()
                         }
                     ) {
