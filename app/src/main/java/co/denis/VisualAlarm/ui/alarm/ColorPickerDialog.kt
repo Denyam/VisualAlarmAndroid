@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +27,12 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.debounce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import co.denis.VisualAlarm.R
@@ -32,8 +41,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * Colour picker dialog composable. Allows picking a colour via RGB sliders
- * with a preview swatch and hex input.
+ * Colour picker dialog composable. Allows picking a colour via a colour wheel
+ * with a preview swatch, brightness slider and read-only hex display.
  *
  * @param title Dialog title.
  * @param currentColor Current hex colour string (e.g. "#FFFFFF").
@@ -50,28 +59,34 @@ fun ColorPickerDialog(
     onDismiss: () -> Unit,
     onReset: () -> Unit
 ) {
-    // Parse hex string to int ARGB
     val initialColor = android.graphics.Color.parseColor(currentColor)
-    var red by remember { mutableStateOf((initialColor shr 16 and 0xff).toFloat() / 255f) }
-    var green by remember { mutableStateOf((initialColor shr 8 and 0xff).toFloat() / 255f) }
-    var blue by remember { mutableStateOf((initialColor and 0xff).toFloat() / 255f) }
+    val initialComposeColor = Color(
+        red = (initialColor shr 16 and 0xff).toFloat() / 255f,
+        green = (initialColor shr 8 and 0xff).toFloat() / 255f,
+        blue = (initialColor and 0xff).toFloat() / 255f,
+        alpha = 1f
+    )
 
-    val rgbColor = androidx.compose.ui.graphics.Color(red, green, blue, 1f)
+    var selectedColor by remember { mutableStateOf(initialComposeColor) }
+    var brightness by remember { mutableStateOf(1f) }
 
-    // The hex field keeps its own text. Sliders only update the colour channels
-    // and the preview swatch - they don't rewrite this field on every frame of
-    // a drag. A fully controlled TextField is recomposed and re-measured each
-    // time its value changes, which was the main source of the visible lag.
+    val brightenedColor = Color(
+        red = selectedColor.red * brightness,
+        green = selectedColor.green * brightness,
+        blue = selectedColor.blue * brightness,
+        alpha = selectedColor.alpha
+    )
+
     var hexValue by remember { mutableStateOf(currentColor) }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(brightenedColor) {
         snapshotFlow {
-            Color(red, green, blue, 1f)
+            brightenedColor
         }
-        .debounce(100)
+        .debounce(50)
         .collect { color ->
-            hexValue = toHexString(color)
+            hexValue = toHexString(brightenedColor)
         }
     }
 
@@ -99,32 +114,92 @@ fun ColorPickerDialog(
                 Box(
                     modifier = Modifier
                         .size(60.dp)
-                        .background(rgbColor)
+                        .background(brightenedColor)
                         .align(Alignment.CenterHorizontally)
                 )
 
-                ColorSlider("Red", red) { red = it }
-                ColorSlider("Green", green) { green = it }
-                ColorSlider("Blue", blue) { blue = it }
+                ColorWheel(
+                    selectedColor = selectedColor,
+                    onColorChange = { color ->
+                        // Remove brightness influence: store base colour at full brightness.
+                        selectedColor = Color(
+                            red = color.red.coerceIn(0f, 1f),
+                            green = color.green.coerceIn(0f, 1f),
+                            blue = color.blue.coerceIn(0f, 1f),
+                            alpha = color.alpha
+                        )
+                    },
+                    diameter = 180.dp
+                )
 
-                // Hex text field
+                // Brightness slider
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.blinking_screen_colors_bright),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+
+                    // Gradient bar from black (brightness 0) to selected colour (brightness 1)
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { offset: Offset ->
+                                        brightness =
+                                            (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    }
+                                )
+                            }
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { offset: Offset ->
+                                        brightness = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    },
+                                    onDrag = { change: PointerInputChange, _ ->
+                                        change.consume()
+                                        brightness = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    }
+                                )
+                            }
+                    ) {
+                        val barWidth = size.width
+                        val barHeight = size.height
+
+                        // Draw black-to-colour gradient
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Black,
+                                    selectedColor
+                                )
+                            ),
+                            size = Size(barWidth, barHeight)
+                        )
+
+                        // Draw brightness thumb
+                        val thumbX = (brightness * barWidth).coerceIn(0f, barWidth - 14f)
+                        val thumbSize = 14f
+                        drawCircle(
+                            color = Color.White,
+                            radius = thumbSize / 2f,
+                            center = Offset(thumbX + thumbSize / 2f, barHeight / 2f)
+                        )
+                    }
+                }
+
+                // Hex colour display (read-only)
                 androidx.compose.material3.TextField(
                     value = hexValue,
-                    onValueChange = { newValue ->
-                        hexValue = newValue
-                        if (newValue.startsWith("#")) {
-                            try {
-                                val parsed = android.graphics.Color.parseColor(newValue)
-                                red = (parsed shr 16 and 0xff).toFloat() / 255f
-                                green = (parsed shr 8 and 0xff).toFloat() / 255f
-                                blue = (parsed and 0xff).toFloat() / 255f
-                            } catch (_: Exception) {
-                                // Ignore invalid hex input
-                            }
-                        }
-                    },
+                    onValueChange = { },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    enabled = false
                 )
 
                 FlowRow(
@@ -134,7 +209,6 @@ fun ColorPickerDialog(
                     TextButton(
                         onClick = {
                             onReset()
-                            onDismiss()
                         }
                     ) {
                         Text(text = stringResource(R.string.blinking_screen_colors_reset))
@@ -146,7 +220,7 @@ fun ColorPickerDialog(
                     }
                     Button(
                         onClick = {
-                            onColorChange(toHexString(rgbColor))
+                            onColorChange(toHexString(brightenedColor))
                             onDismiss()
                         }
                     ) {
